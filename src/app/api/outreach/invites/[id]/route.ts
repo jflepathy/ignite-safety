@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requireRole } from '@/lib/api-auth';
+import { z } from 'zod';
+
+/** Record that a one-tap WhatsApp / SMS link was opened for this invite, or remove an invite. */
+export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  const { error } = await requireRole('ADMIN', 'SALES');
+  if (error) return error;
+  const parsed = z.object({ sent: z.enum(['whatsapp', 'sms']) }).safeParse(await req.json());
+  if (!parsed.success) return NextResponse.json({ error: 'bad request' }, { status: 400 });
+  await prisma.outreachInvite.update({
+    where: { id: params.id },
+    data: parsed.data.sent === 'whatsapp' ? { whatsappSentAt: new Date() } : { smsSentAt: new Date() },
+  });
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
+  const { error } = await requireRole('ADMIN', 'SALES');
+  if (error) return error;
+  const inv = await prisma.outreachInvite.findUnique({ where: { id: params.id } });
+  if (!inv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+  if (inv.bookedAt) return NextResponse.json({ error: 'Already booked' }, { status: 409 });
+  await prisma.outreachInvite.delete({ where: { id: params.id } });
+  return NextResponse.json({ ok: true });
+}

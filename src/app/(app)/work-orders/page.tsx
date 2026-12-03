@@ -83,7 +83,10 @@ export default async function WorkOrdersPage() {
                     {wo.woNumber}
                   </Link>
                 </td>
-                <td className="px-4 py-3">{wo.customer.displayName}</td>
+                <td className="px-4 py-3">
+                  {wo.customer.displayName}
+                  {wo.source === 'CLIENT_BOOKING' && <span className="badge ml-2 bg-violet-100 text-violet-700">Client booked</span>}
+                </td>
                 <td className="px-4 py-3">{wo.serviceType === 'ONSITE' ? 'Onsite' : 'Workshop'}</td>
                 <td className="px-4 py-3 text-slate-500">
                   {wo.scheduledDate ? formatDate(wo.scheduledDate) : '—'}

@@ -94,6 +94,12 @@ export default async function WorkOrderDetailPage({ params }: { params: { id: st
               <span className="font-medium">Source Request:</span> {wo.serviceRequest.requestNumber}
             </p>
           )}
+          {wo.source === 'CLIENT_BOOKING' && (
+            <div className="rounded-lg bg-violet-50 p-3 text-sm text-violet-800">
+              <p className="font-medium">Client booked online (outreach invite)</p>
+              {wo.serviceRequest?.notes && <p className="mt-1 whitespace-pre-line text-violet-700">{wo.serviceRequest.notes}</p>}
+            </div>
+          )}
         </div>
         <div className="card space-y-3 p-6">
           <h2 className="text-sm font-semibold text-ink-900">Assignment</h2>

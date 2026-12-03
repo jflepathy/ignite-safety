@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { formatDate } from '@/lib/format-date';
 import type { BatchClient, BatchHistory } from '@/lib/servicing-batches';
+import InviteCampaign from './invite-campaign';
 
 const SOURCE_LABEL: Record<string, string> = {
   QUICKBOOKS: 'QuickBooks',
@@ -192,6 +193,7 @@ export default function ServicingHistory({
           </p>
         )}
       </div>
+      {month !== null && <InviteCampaign month0={month} eligible={clients.filter((c) => monthOf(c) === month).length} />}
       {err && <p className="text-sm text-red-600">{err}</p>}
 
       <div className="card overflow-x-auto">

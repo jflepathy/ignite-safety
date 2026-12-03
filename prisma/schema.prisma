@@ -566,16 +566,16 @@ model BillLineItem {
 }
 
 model SupplierPayment {
-  id          String        @id @default(cuid())
-  billId      String
-  bill        Bill          @relation(fields: [billId], references: [id], onDelete: Cascade)
-  amount      Decimal       @db.Decimal(12, 2)
-  method      PaymentMethod @default(BANK_TRANSFER)
-  reference   String?
-  paidAt      DateTime      @default(now())
-  createdById String?
+  id            String        @id @default(cuid())
+  billId        String
+  bill          Bill          @relation(fields: [billId], references: [id], onDelete: Cascade)
+  amount        Decimal       @db.Decimal(12, 2)
+  method        PaymentMethod @default(BANK_TRANSFER)
+  reference     String?
+  paidAt        DateTime      @default(now())
+  createdById   String?
   bankAccountId String? // account the bill was paid from
-  bankAccount   BankAccount? @relation("SupplierPaymentBank", fields: [bankAccountId], references: [id])
+  bankAccount   BankAccount?  @relation("SupplierPaymentBank", fields: [bankAccountId], references: [id])
 
   @@map("supplier_payments")
 }
@@ -714,21 +714,21 @@ model SalesReceiptLineItem {
 }
 
 model RefundReceipt {
-  id           String        @id @default(cuid())
-  refundNumber String        @unique
-  customerId   String
-  customer     Customer      @relation(fields: [customerId], references: [id])
-  invoiceId    String?
-  refundDate   DateTime      @default(now())
-  method       PaymentMethod @default(CASH)
-  reason       String?
-  subtotal     Decimal       @default(0) @db.Decimal(12, 2)
-  taxTotal     Decimal       @default(0) @db.Decimal(12, 2)
-  total        Decimal       @default(0) @db.Decimal(12, 2)
-  createdById  String?
+  id            String        @id @default(cuid())
+  refundNumber  String        @unique
+  customerId    String
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  invoiceId     String?
+  refundDate    DateTime      @default(now())
+  method        PaymentMethod @default(CASH)
+  reason        String?
+  subtotal      Decimal       @default(0) @db.Decimal(12, 2)
+  taxTotal      Decimal       @default(0) @db.Decimal(12, 2)
+  total         Decimal       @default(0) @db.Decimal(12, 2)
+  createdById   String?
   bankAccountId String? // account the refund was paid from
   bankAccount   BankAccount?  @relation("RefundReceiptBank", fields: [bankAccountId], references: [id])
-  createdAt    DateTime      @default(now())
+  createdAt     DateTime      @default(now())
 
   lineItems RefundReceiptLineItem[]
 
@@ -852,40 +852,40 @@ model BankAccount {
   currencyCode        String   @default("SCR")
   createdAt           DateTime @default(now())
 
-  transactions BankTransaction[]
+  transactions     BankTransaction[]
   statementImports BankStatementImport[]
-  deposits     Deposit[]
-  payments     Payment[]
-  salesReceipts    SalesReceipt[]    @relation("SalesReceiptBank")
-  refundReceipts   RefundReceipt[]   @relation("RefundReceiptBank")
-  expenses         Expense[]         @relation("ExpenseBank")
-  supplierPayments SupplierPayment[] @relation("SupplierPaymentBank")
+  deposits         Deposit[]
+  payments         Payment[]
+  salesReceipts    SalesReceipt[]        @relation("SalesReceiptBank")
+  refundReceipts   RefundReceipt[]       @relation("RefundReceiptBank")
+  expenses         Expense[]             @relation("ExpenseBank")
+  supplierPayments SupplierPayment[]     @relation("SupplierPaymentBank")
 
   @@map("bank_accounts")
 }
 
 model BankTransaction {
-  id               String      @id @default(cuid())
+  id               String               @id @default(cuid())
   bankAccountId    String
-  bankAccount      BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
-  date             DateTime    @default(now())
+  bankAccount      BankAccount          @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  date             DateTime             @default(now())
   description      String
-  amount           Decimal     @db.Decimal(12, 2) // positive = money in, negative = money out
-  reconciled       Boolean     @default(false)
+  amount           Decimal              @db.Decimal(12, 2) // positive = money in, negative = money out
+  reconciled       Boolean              @default(false)
   matchedInvoiceId String?
   matchedBillId    String?
   // Bank statement import + reconciliation (accounting plan, Phase 3)
   reference        String?
-  balance          Decimal?    @db.Decimal(14, 2) // running balance printed on the statement, if any
+  balance          Decimal?             @db.Decimal(14, 2) // running balance printed on the statement, if any
   importId         String?
   import           BankStatementImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
   dedupeKey        String? // same line imported twice is skipped
   matchType        String? // SourceType of the document this line was matched to (PAYMENT, EXPENSE, ... or JOURNAL)
   matchId          String?
   matchedAt        DateTime?
-  excluded         Boolean     @default(false) // line deliberately left out of the books (e.g. duplicate)
+  excluded         Boolean              @default(false) // line deliberately left out of the books (e.g. duplicate)
   note             String?
-  createdAt        DateTime    @default(now())
+  createdAt        DateTime             @default(now())
 
   @@unique([bankAccountId, dedupeKey])
   @@index([bankAccountId])
@@ -894,18 +894,18 @@ model BankTransaction {
 }
 
 model BankStatementImport {
-  id             String   @id @default(cuid())
+  id             String      @id @default(cuid())
   bankAccountId  String
   bankAccount    BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
   fileName       String?
   fromDate       DateTime?
   toDate         DateTime?
-  openingBalance Decimal? @db.Decimal(14, 2)
-  closingBalance Decimal? @db.Decimal(14, 2)
-  rowCount       Int      @default(0)
-  importedCount  Int      @default(0)
+  openingBalance Decimal?    @db.Decimal(14, 2)
+  closingBalance Decimal?    @db.Decimal(14, 2)
+  rowCount       Int         @default(0)
+  importedCount  Int         @default(0)
   createdById    String?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime    @default(now())
 
   transactions BankTransaction[]
 
@@ -1148,6 +1148,7 @@ model WorkOrder {
   invoice                  Invoice?        @relation(fields: [invoiceId], references: [id])
   certificateNumber        String?         @unique // servicing certificate, issued on demand (Session 23)
   certificateIssuedAt      DateTime?
+  source                   String? // CLIENT_BOOKING = booked by the client through an outreach invite link
   deletedAt                DateTime?
   createdAt                DateTime        @default(now())
   updatedAt                DateTime        @updatedAt
@@ -1716,4 +1717,36 @@ model CronRun {
 
   @@index([job, startedAt])
   @@map("cron_runs")
+}
+
+/// One client invited to book their servicing for a campaign month
+/// (Outreach > Servicing batches > month > invite campaign). The token is the
+/// public booking link /book/<token>.
+model OutreachInvite {
+  id               String    @id @default(cuid())
+  token            String    @unique
+  campaign         String // target month "YYYY-MM"
+  clientKey        String // servicing-batch client key (dedupe key without the month)
+  customerId       String?
+  clientName       String
+  phone            String?
+  email            String?
+  extinguishers    Int       @default(0)
+  hoseReels        Int       @default(0)
+  fireBlankets     Int       @default(0)
+  detectors        Int       @default(0)
+  otherItems       Int       @default(0)
+  lastServiceMonth DateTime?
+  emailSentAt      DateTime?
+  smsSentAt        DateTime?
+  whatsappSentAt   DateTime?
+  openedAt         DateTime?
+  bookedAt         DateTime?
+  workOrderId      String?
+  lastError        String?
+  createdAt        DateTime  @default(now())
+
+  @@unique([clientKey, campaign])
+  @@index([campaign])
+  @@map("outreach_invites")
 }
