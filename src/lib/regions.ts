@@ -10,6 +10,7 @@ export const REGION_DISTRICTS: Record<string, string[]> = {
     'Bel Air',
     'Bel Ombre',
     'Cascade',
+    'Eden Island',
     'English River',
     'Glacis',
     'Grand Anse Mahe',
