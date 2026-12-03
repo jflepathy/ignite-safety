@@ -30,7 +30,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /**
  * Outreach > Servicing batches > a month: invite that month's clients to book
  * their servicing online (email in bulk, SMS through the phone gateway, or
- * one-tap WhatsApp / SMS links), and follow who opened and booked.
+ * one-tap WhatsApp / email links), and follow who opened and booked.
  */
 export default function InviteCampaign({ month0, eligible }: { month0: number; eligible: number }) {
   const now = new Date();
@@ -90,17 +90,54 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
     }
   }
 
-  async function oneTap(inv: Invite, via: 'whatsapp' | 'sms') {
+  async function oneTap(inv: Invite, via: 'whatsapp' | 'email') {
     if (!data) return;
-    const text = inviteText(inv.clientName, bookingUrl(inv.token, window.location.origin), data.company.name, data.company.phone);
-    const num = anyE164(inv.phone);
-    const url =
-      via === 'whatsapp'
-        ? `https://wa.me/${num ? num.slice(1) : ''}?text=${encodeURIComponent(text)}`
-        : `sms:${num ?? ''}?body=${encodeURIComponent(text)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const link = bookingUrl(inv.token, window.location.origin);
+    if (via === 'whatsapp') {
+      const num = anyE164(inv.phone);
+      const text = inviteText(inv.clientName, link, data.company.name, data.company.phone);
+      window.open(`https://wa.me/${num ? num.slice(1) : ''}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    } else {
+      // Same as "Draft in Outlook" on invoices: the ready email goes into the mailbox's Drafts folder.
+      setBusy(`draft:${inv.id}`);
+      try {
+        const res = await fetch(`/api/outreach/invites/${inv.id}/draft`, { method: 'POST' });
+        const b = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(b.error || 'Could not create the draft.');
+        setMsg(`Email for ${inv.clientName} saved in Outlook › ${b.folder}${b.to ? ` (to ${b.to})` : ' — no email on file, add the recipient in Outlook'}. Open it and press Send.`);
+      } catch (e: any) {
+        setMsg(e.message);
+      } finally {
+        setBusy('');
+      }
+      load();
+      return;
+    }
     await fetch(`/api/outreach/invites/${inv.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sent: via }) });
     load();
+  }
+
+  /** Draft the invite email in Outlook for every client with an email address not drafted yet. */
+  async function draftAll() {
+    setBusy('email');
+    setMsg('');
+    const todo = inv.filter((i) => i.hasEmail && !i.emailSentAt && !i.bookedAt);
+    let done = 0;
+    try {
+      for (const i of todo) {
+        const res = await fetch(`/api/outreach/invites/${i.id}/draft`, { method: 'POST' });
+        const b = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(b.error || 'Could not create the draft.');
+        done++;
+        setMsg(`Drafts saved: ${done} of ${todo.length}…`);
+      }
+      setMsg(`${done} email${done === 1 ? '' : 's'} saved in your Outlook Drafts. Open Drafts in Outlook, check them and press Send.`);
+    } catch (e: any) {
+      setMsg(`${done ? `${done} saved, then: ` : ''}${e.message}`);
+    } finally {
+      setBusy('');
+      load();
+    }
   }
 
   async function remove(inv: Invite) {
@@ -146,7 +183,7 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
         <>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-7">
             {stat('Invited', inv.length)}
-            {stat('Emailed', inv.filter((i) => i.emailSentAt).length)}
+            {stat('Email', inv.filter((i) => i.emailSentAt).length)}
             {stat('SMS', inv.filter((i) => i.smsSentAt).length)}
             {stat('WhatsApp', inv.filter((i) => i.whatsappSentAt).length)}
             {stat('Opened', inv.filter((i) => i.openedAt).length)}
@@ -154,13 +191,13 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
             {stat('No contact', inv.filter((i) => !i.hasEmail && !i.phone).length)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button className="btn-primary" disabled={!!busy || !toEmail || !data?.emailReady} onClick={() => send('email')}>
-              {busy === 'email' ? 'Sending…' : `Email ${toEmail} client${toEmail === 1 ? '' : 's'}`}
+            <button className="btn-primary" disabled={!!busy || !toEmail} onClick={draftAll} title="Saves a ready email for each client with an email address in your Outlook Drafts">
+              {busy === 'email' ? 'Saving drafts…' : `Draft emails for ${toEmail} client${toEmail === 1 ? '' : 's'}`}
             </button>
             <button
               className="btn-primary"
               disabled={!!busy || !toSms || !data?.smsGateway}
-              title={data?.smsGateway ? undefined : 'Set up the SMS Gate app on your Android phone first; until then use the SMS / WhatsApp buttons per client.'}
+              title={data?.smsGateway ? undefined : 'Set up the SMS Gate app on your Android phone first; until then use the WhatsApp / Email buttons per client.'}
               onClick={() => send('sms')}
             >
               {busy === 'sms' ? 'Sending…' : `SMS ${toSms} client${toSms === 1 ? '' : 's'} from my phone`}
@@ -214,7 +251,7 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
                         </Link>
                       ) : (
                         <>
-                          {i.emailSentAt && <span className="badge bg-sky-100 text-sky-700">Emailed</span>}
+                          {i.emailSentAt && <span className="badge bg-sky-100 text-sky-700">Email drafted</span>}
                           {i.smsSentAt && <span className="badge bg-sky-100 text-sky-700">SMS</span>}
                           {i.whatsappSentAt && <span className="badge bg-sky-100 text-sky-700">WhatsApp</span>}
                           {i.openedAt && <span className="badge bg-amber-100 text-amber-700">Opened</span>}
@@ -230,8 +267,13 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
                         <button className="btn-secondary h-8 px-2 py-0 text-xs" onClick={() => oneTap(i, 'whatsapp')}>
                           WhatsApp
                         </button>
-                        <button className="btn-secondary h-8 px-2 py-0 text-xs" disabled={!i.phone} onClick={() => oneTap(i, 'sms')}>
-                          SMS
+                        <button
+                          className="btn-secondary h-8 px-2 py-0 text-xs"
+                          disabled={!!busy}
+                          onClick={() => oneTap(i, 'email')}
+                          title={i.email ? `Saves a ready email to ${i.email} in your Outlook Drafts` : 'No email on file: the draft is saved without a recipient; add it in Outlook'}
+                        >
+                          {busy === `draft:${i.id}` ? 'Saving…' : 'Email'}
                         </button>
                         <button
                           className="btn-secondary h-8 px-2 py-0 text-xs"

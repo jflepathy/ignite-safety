@@ -3,15 +3,20 @@ import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/api-auth';
 import { z } from 'zod';
 
-/** Record that a one-tap WhatsApp / SMS link was opened for this invite, or remove an invite. */
+/** Record that a one-tap WhatsApp / email / SMS link was opened for this invite, or remove an invite. */
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const { error } = await requireRole('ADMIN', 'SALES');
   if (error) return error;
-  const parsed = z.object({ sent: z.enum(['whatsapp', 'sms']) }).safeParse(await req.json());
+  const parsed = z.object({ sent: z.enum(['whatsapp', 'sms', 'email']) }).safeParse(await req.json());
   if (!parsed.success) return NextResponse.json({ error: 'bad request' }, { status: 400 });
   await prisma.outreachInvite.update({
     where: { id: params.id },
-    data: parsed.data.sent === 'whatsapp' ? { whatsappSentAt: new Date() } : { smsSentAt: new Date() },
+    data:
+      parsed.data.sent === 'whatsapp'
+        ? { whatsappSentAt: new Date() }
+        : parsed.data.sent === 'email'
+          ? { emailSentAt: new Date() }
+          : { smsSentAt: new Date() },
   });
   return NextResponse.json({ ok: true });
 }
