@@ -16,11 +16,24 @@ export type DocumentEmail = {
   number: string;
   subject: string;
   html: string;
+  text: string;
   fileName: string;
   pdfBase64: string;
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+/** Plain-text version of the message (for mail apps that don't show HTML). */
+export function htmlToText(html: string) {
+  return html
+    .replace(/<a href="([^"]+)">[^<]*<\/a>/g, '$1')
+    .replace(/<br\s*\/?>/g, '\n')
+    .replace(/<\/p>/g, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 const money = (n: any) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 async function pdfBase64(data: InvoiceDocumentData, origin: string) {
@@ -91,12 +104,14 @@ export async function invoiceEmail(id: string, origin: string): Promise<Document
     due > 0 && invoice.dueDate ? `Payment is due by ${formatDate(invoice.dueDate)}.` : '',
     due <= 0 ? 'This invoice is fully paid, thank you.' : 'Thank you for your business.',
   ].filter(Boolean);
+  const html = message(`Dear ${invoice.customer.contactPerson || invoice.customer.displayName},`, lines, link, 'You can also view it online', company, settings?.companyPhone ?? null);
   return {
     to: invoice.customer.email,
     customerName: invoice.customer.displayName,
     number: invoice.invoiceNumber,
     subject: `Invoice ${invoice.invoiceNumber} from ${company}`,
-    html: message(`Dear ${invoice.customer.contactPerson || invoice.customer.displayName},`, lines, link, 'You can also view it online', company, settings?.companyPhone ?? null),
+    html,
+    text: htmlToText(html),
     fileName: `Invoice ${invoice.invoiceNumber}.pdf`,
     pdfBase64: await pdfBase64(data, origin),
   };
@@ -120,12 +135,14 @@ export async function estimateEmail(id: string, origin: string): Promise<Documen
     estimate.expiryDate ? `This quotation is valid until ${formatDate(estimate.expiryDate)}.` : '',
     'Please let us know if you would like to go ahead or if you have any questions.',
   ].filter(Boolean);
+  const html = message(`Dear ${estimate.customer.contactPerson || estimate.customer.displayName},`, lines, link, 'You can also view it online', company, settings?.companyPhone ?? null);
   return {
     to: estimate.customer.email,
     customerName: estimate.customer.displayName,
     number: estimate.estimateNumber,
     subject: `Quotation ${estimate.estimateNumber} from ${company}`,
-    html: message(`Dear ${estimate.customer.contactPerson || estimate.customer.displayName},`, lines, link, 'You can also view it online', company, settings?.companyPhone ?? null),
+    html,
+    text: htmlToText(html),
     fileName: `Quotation ${estimate.estimateNumber}.pdf`,
     pdfBase64: await pdfBase64(estimateDocumentData(estimate, settings), origin),
   };

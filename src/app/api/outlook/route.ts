@@ -1,20 +1,27 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { requireRole } from '@/lib/api-auth';
-import { outlookConfigured } from '@/lib/outlook';
+import { checkMailbox, mailboxAddress, mailboxConfigured, probeMailServer } from '@/lib/mailbox-drafts';
+import { NextRequest } from 'next/server';
 
-/** Is Outlook connected for me? */
-export async function GET() {
+/** Is the mailbox set up? ?check=1 also logs in to confirm (admin). */
+export async function GET(req: NextRequest) {
   const { session, error } = await requireRole('ADMIN', 'SALES');
   if (error) return error;
-  const c = await prisma.outlookConnection.findUnique({ where: { userId: session!.user.id }, select: { email: true } });
-  return NextResponse.json({ configured: outlookConfigured(), connected: !!c, email: c?.email ?? null });
-}
-
-/** Disconnect my Outlook (forget the tokens). */
-export async function DELETE() {
-  const { session, error } = await requireRole('ADMIN', 'SALES');
-  if (error) return error;
-  await prisma.outlookConnection.delete({ where: { userId: session!.user.id } }).catch(() => null);
-  return NextResponse.json({ ok: true });
+  const configured = mailboxConfigured();
+  if (req.nextUrl.searchParams.get('probe') === '1' && session!.user.role === 'ADMIN') {
+    try {
+      return NextResponse.json({ configured, greeting: await probeMailServer() });
+    } catch (e: any) {
+      return NextResponse.json({ configured, error: e?.message ?? String(e) });
+    }
+  }
+  if (configured && req.nextUrl.searchParams.get('check') === '1' && session!.user.role === 'ADMIN') {
+    try {
+      const r = await checkMailbox();
+      return NextResponse.json({ configured, email: mailboxAddress(), ok: true, drafts: r.drafts });
+    } catch (e: any) {
+      return NextResponse.json({ configured, email: mailboxAddress(), ok: false, error: e?.message ?? String(e) });
+    }
+  }
+  return NextResponse.json({ configured, email: mailboxAddress() });
 }
