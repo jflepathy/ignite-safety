@@ -24,7 +24,8 @@ export default async function WorkOrdersPage() {
   const workOrders = await prisma.workOrder.findMany({
     where: { deletedAt: null },
     include: { customer: true, assignedTechnician: true },
-    orderBy: { scheduledDate: 'asc' },
+    // Most recent first; jobs with no date go last, newest created first.
+    orderBy: [{ scheduledDate: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
     take: 300,
   });
 
