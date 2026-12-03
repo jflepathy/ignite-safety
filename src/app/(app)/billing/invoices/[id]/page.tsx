@@ -20,6 +20,7 @@ import PaymentAdminActions from '@/components/billing/payment-admin-actions';
 import DeleteRecordButton from '@/components/shared/delete-record-button';
 import WhatsAppShareButton from '@/components/shared/whatsapp-share-button';
 import EmailInvoiceButton from '@/components/billing/email-invoice-button';
+import OutlookDraftButton from '@/components/shared/outlook-draft-button';
 import { formatDate } from '@/lib/format-date';
 import { ensureShareToken } from '@/lib/share-token';
 
@@ -129,6 +130,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
           )}
         </div>
         <div className="flex items-center gap-3">
+          <OutlookDraftButton type="invoice" id={invoice.id} customerEmail={invoice.customer.email} />
           <EmailInvoiceButton invoiceId={invoice.id} invoiceNumber={invoice.invoiceNumber} customerEmail={invoice.customer.email} />
           {shareToken && <ShareLinkButton path={`/share/invoice/${shareToken}`} />}
           {shareToken && (

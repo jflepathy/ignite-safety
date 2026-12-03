@@ -14,6 +14,7 @@ import { formatDate } from '@/lib/format-date';
 import { ensureShareToken } from '@/lib/share-token';
 import ShareLinkButton from '@/components/shared/share-link-button';
 import WhatsAppShareButton from '@/components/shared/whatsapp-share-button';
+import OutlookDraftButton from '@/components/shared/outlook-draft-button';
 
 export default async function EstimateDetailPage({ params }: { params: { id: string } }) {
   const [estimate, settings, session] = await Promise.all([
@@ -103,6 +104,7 @@ export default async function EstimateDetailPage({ params }: { params: { id: str
               Edit
             </Link>
           )}
+          <OutlookDraftButton type="estimate" id={estimate.id} customerEmail={estimate.customer.email} />
           <ShareLinkButton path={`/share/estimate/${shareToken}`} />
           <WhatsAppShareButton
             phone={estimate.customer.phone}

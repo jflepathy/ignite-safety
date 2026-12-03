@@ -1750,3 +1750,19 @@ model OutreachInvite {
   @@index([campaign])
   @@map("outreach_invites")
 }
+
+/// A staff member's connected Outlook (Microsoft 365) mailbox, used to put
+/// invoice / quote emails with the PDF attached into their Outlook Drafts.
+/// Tokens are AES-GCM encrypted with a key derived from NEXTAUTH_SECRET.
+model OutlookConnection {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  email           String
+  refreshTokenEnc String
+  accessTokenEnc  String?
+  expiresAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("outlook_connections")
+}

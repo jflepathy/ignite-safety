@@ -75,8 +75,23 @@ const COLOR = {
 
 async function loadLogo(logoUrl: string): Promise<{ dataUrl: string; width: number; height: number } | null> {
   try {
+    const serverSide = typeof FileReader === 'undefined' || typeof Image === 'undefined';
+    if (serverSide && logoUrl.startsWith('data:')) {
+      const m = /^data:(image\/[a-z+]+);base64,([A-Za-z0-9+/=]+)$/.exec(logoUrl);
+      const dims = m ? imageSize(new Uint8Array(Buffer.from(m[2], 'base64'))) : null;
+      return m && dims ? { dataUrl: logoUrl, width: dims.width, height: dims.height } : null;
+    }
     const res = await fetch(logoUrl);
     if (!res.ok) return null;
+    // Server side (Workers) there is no FileReader / Image: read the bytes
+    // and take the size from the PNG / JPEG header instead.
+    if (typeof FileReader === 'undefined' || typeof Image === 'undefined') {
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const dims = imageSize(bytes);
+      if (!dims) return null;
+      const mime = dims.type === 'png' ? 'image/png' : 'image/jpeg';
+      return { dataUrl: `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`, width: dims.width, height: dims.height };
+    }
     const blob = await res.blob();
     const dataUrl: string = await new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -94,6 +109,27 @@ async function loadLogo(logoUrl: string): Promise<{ dataUrl: string; width: numb
   } catch {
     return null; // fall back to the text wordmark rather than fail the whole PDF
   }
+}
+
+/** Width/height from a PNG or JPEG header (no image decoding). */
+function imageSize(b: Uint8Array): { type: 'png' | 'jpeg'; width: number; height: number } | null {
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) {
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    return { type: 'png', width: dv.getUint32(16), height: dv.getUint32(20) };
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const marker = b[i + 1];
+      const len = (b[i + 2] << 8) | b[i + 3];
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        return { type: 'jpeg', height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+      }
+      i += 2 + len;
+    }
+  }
+  return null;
 }
 
 export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF> {
