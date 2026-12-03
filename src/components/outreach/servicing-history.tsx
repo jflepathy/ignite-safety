@@ -46,6 +46,8 @@ export default function ServicingHistory({
   const [q, setQ] = useState('');
   const [bucket, setBucket] = useState<Bucket>('actionable');
   const [kind, setKind] = useState<'all' | 'customers' | 'prospects'>('all');
+  // Calendar month of the latest batch (= the month the next service falls due), any year.
+  const [month, setMonth] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
@@ -56,18 +58,49 @@ export default function ServicingHistory({
     return c;
   }, [clients]);
 
-  const visible = useMemo(() => {
+  const monthOf = (c: BatchClient) => new Date(c.latest.batchMonth).getUTCMonth();
+
+  // Search + customer/prospect filter, before the month and status filters.
+  const base = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return clients.filter((c) => {
-      const st = statusOf(c.daysUntilDue).bucket;
-      if (bucket === 'actionable' && !(st === 'dueSoon' || st === 'overdue')) return false;
-      if (bucket !== 'actionable' && bucket !== 'all' && st !== bucket) return false;
       if (kind === 'customers' && !c.customerId) return false;
       if (kind === 'prospects' && c.customerId) return false;
       if (needle && !`${c.clientName} ${c.phone ?? ''} ${c.address ?? ''}`.toLowerCase().includes(needle)) return false;
       return true;
     });
-  }, [clients, q, bucket, kind]);
+  }, [clients, q, kind]);
+
+  // Per calendar month: clients and equipment last serviced that month (any year).
+  const byMonth = useMemo(() => {
+    const m = MONTHS.map(() => ({ clients: 0, customers: 0, ext: 0, hose: 0, blankets: 0 }));
+    for (const c of base) {
+      const x = m[monthOf(c)];
+      x.clients++;
+      if (c.customerId) x.customers++;
+      x.ext += c.latest.extinguishers;
+      x.hose += c.latest.hoseReels;
+      x.blankets += c.latest.fireBlankets;
+    }
+    return m;
+  }, [base]);
+
+  const visible = useMemo(() => {
+    return base.filter((c) => {
+      if (month !== null && monthOf(c) !== month) return false;
+      const st = statusOf(c.daysUntilDue).bucket;
+      if (bucket === 'actionable' && !(st === 'dueSoon' || st === 'overdue')) return false;
+      if (bucket !== 'actionable' && bucket !== 'all' && st !== bucket) return false;
+      return true;
+    });
+  }, [base, bucket, month]);
+
+  function pickMonth(i: number | null) {
+    setMonth(i);
+    // A month view is about the whole year's pattern, so show every status by default.
+    if (i !== null && bucket === 'actionable') setBucket('all');
+  }
+  const thisMonth = new Date().getMonth();
 
   async function addAsCustomer(c: BatchClient) {
     setBusy(c.key);
@@ -120,6 +153,44 @@ export default function ServicingHistory({
           {chip('onTrack', 'On track', counts.onTrack)}
           {chip('all', 'All', clients.length)}
         </div>
+      </div>
+      <div>
+        <div className="mb-1 flex items-center justify-between">
+          <p className="text-xs font-medium uppercase text-slate-500">Service month (any year)</p>
+          {month !== null && (
+            <button className="text-xs text-brand-600 hover:underline" onClick={() => pickMonth(null)}>
+              Show all months
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-12">
+          {MONTHS.map((m, i) => {
+            const x = byMonth[i];
+            const on = month === i;
+            return (
+              <button
+                key={m}
+                onClick={() => pickMonth(on ? null : i)}
+                title={`${x.clients} clients (${x.customers} customers) · ${x.ext} F/Ext · ${x.hose} hose reels · ${x.blankets} blankets`}
+                className={`rounded-lg border px-2 py-2 text-center ${
+                  on ? 'border-brand-500 bg-brand-50' : i === thisMonth ? 'border-amber-300 bg-amber-50/50 hover:bg-amber-50' : 'border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <div className={`text-xs font-semibold ${on ? 'text-brand-700' : 'text-slate-600'}`}>{m}</div>
+                <div className="text-lg font-semibold text-ink-900">{x.clients}</div>
+                <div className="text-[11px] text-slate-400">{x.ext} F/Ext</div>
+              </button>
+            );
+          })}
+        </div>
+        {month !== null && (
+          <p className="mt-2 text-sm text-slate-600">
+            <span className="font-medium">{MONTHS[month]}:</span> {byMonth[month].clients} clients last serviced in {MONTHS[month]} (
+            {byMonth[month].customers} customers, {byMonth[month].clients - byMonth[month].customers} prospects) · {byMonth[month].ext} F/Ext ·{' '}
+            {byMonth[month].hose} hose reels · {byMonth[month].blankets} blankets
+            {visible.length !== byMonth[month].clients && <span className="text-slate-400"> · {visible.length} shown with the status filter</span>}
+          </p>
+        )}
       </div>
       {err && <p className="text-sm text-red-600">{err}</p>}
 
