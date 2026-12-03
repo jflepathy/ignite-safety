@@ -70,10 +70,10 @@ export function zoneDays(zone: Zone, year: number, month0: number): { from: numb
   return { from: (w - 1) * 7 + 1, to: w === 4 ? last : w * 7 };
 }
 
-/** Working days for bookings: Monday to Friday. */
+/** Working days for bookings: Monday to Saturday. */
 export function isWorkingDay(year: number, month0: number, day: number) {
   const dow = new Date(Date.UTC(year, month0, day)).getUTCDay();
-  return dow >= 1 && dow <= 5;
+  return dow >= 1 && dow <= 6;
 }
 
 /**
