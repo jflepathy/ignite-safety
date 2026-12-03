@@ -20,6 +20,12 @@ export default function OutlookDraftButton({ type, id, customerEmail }: { type: 
       .catch(() => null);
   }, []);
 
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = setTimeout(() => setMsg(null), 10000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
   async function draft() {
     setBusy(true);
     setMsg(null);
@@ -40,7 +46,7 @@ export default function OutlookDraftButton({ type, id, customerEmail }: { type: 
 
   const notReady = status ? !status.configured : false;
   return (
-    <div className="inline-flex flex-col items-end">
+    <div className="inline-flex">
       <button
         type="button"
         className="btn-secondary"
@@ -54,7 +60,20 @@ export default function OutlookDraftButton({ type, id, customerEmail }: { type: 
       >
         {busy ? 'Preparing…' : '📧 Draft in Outlook'}
       </button>
-      {msg && <p className={`mt-1 max-w-xs text-right text-xs ${msg.ok ? 'text-emerald-700' : 'text-red-600'}`}>{msg.text}</p>}
+      {msg && (
+        // Shown as a toast so it doesn't push the toolbar buttons around.
+        <div
+          role="status"
+          className={`fixed bottom-4 right-4 z-[80] flex max-w-sm items-start gap-3 rounded-lg border p-3 text-sm shadow-lg ${
+            msg.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'
+          }`}
+        >
+          <span>{msg.text}</span>
+          <button type="button" className="text-slate-400 hover:text-slate-600" onClick={() => setMsg(null)} aria-label="Close">
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }

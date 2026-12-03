@@ -108,8 +108,8 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
   return (
     <div className="space-y-6">
       <PrintOnLoad />
-      <div className="flex items-start justify-between print:hidden">
-        <div>
+      <div className="flex flex-col gap-4 print:hidden xl:flex-row xl:items-start xl:justify-between">
+        <div className="shrink-0">
           <h1 className="text-2xl font-semibold text-ink-900">{invoice.invoiceNumber}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <StatusBadge status={invoice.status} />
@@ -129,7 +129,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
             </p>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 xl:justify-end [&_.btn-primary]:whitespace-nowrap [&_.btn-secondary]:whitespace-nowrap">
           <OutlookDraftButton type="invoice" id={invoice.id} customerEmail={invoice.customer.email} />
           <EmailInvoiceButton invoiceId={invoice.id} invoiceNumber={invoice.invoiceNumber} customerEmail={invoice.customer.email} />
           {shareToken && <ShareLinkButton path={`/share/invoice/${shareToken}`} />}
