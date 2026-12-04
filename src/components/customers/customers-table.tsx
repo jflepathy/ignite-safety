@@ -40,7 +40,7 @@ export const DISTRICTS_BY_REGION: Record<string, string[]> = {
     'Baie Lazare', 'Beau Vallon', 'Bel Ombre', 'Cascade', 'Glacis',
     "Grand'Anse Mahe", 'Pointe La Rue', 'Port Glaud', 'Takamaka',
     'Bel Air', 'Eden Island', 'English River', 'Mont Buxton', 'Mont Fleuri', 'Perseverance', 'Plaisance', 'Providence',
-    'Saint Louis', 'Les Mamelles', 'Roche Caiman',
+    'Saint Louis', 'Les Mamelles', 'Roche Caiman', 'Victoria',
   ],
   Praslin: ['Baie Sainte Anne', "Grand'Anse Praslin"],
   'La Digue': ['La Digue and Inner Islands'],
