@@ -105,7 +105,7 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
     const link = bookingUrl(inv.token, window.location.origin);
     if (via === 'whatsapp') {
       const num = anyE164(inv.phone);
-      const text = inviteText(inv.clientName, link, data.company.name, data.company.phone);
+      const text = inviteText(inv.clientName, link, data.company.name, data.company.phone, inv.customerId ? 'customer' : 'prospect');
       window.open(`https://wa.me/${num ? num.slice(1) : ''}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     } else {
       // Same as "Draft in Outlook" on invoices: the ready email goes into the mailbox's Drafts folder.

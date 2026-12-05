@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (channel === 'email' && batch.length) {
     try {
       await sendEmailBatch(
-        batch.map((i) => ({ to: i.email!.trim(), ...inviteEmail(i.clientName, bookingUrl(i.token, origin), company, settings?.companyPhone) }))
+        batch.map((i) => ({ to: i.email!.trim(), ...inviteEmail(i.clientName, bookingUrl(i.token, origin), company, settings?.companyPhone, i.customerId ? 'customer' : 'prospect') }))
       );
       sent.push(...batch.map((i) => i.id));
     } catch (e: any) {
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   if (channel === 'sms') {
     for (const i of batch) {
       try {
-        await sendSms(mobileE164(i.phone)!, inviteText(i.clientName, bookingUrl(i.token, origin), company, settings?.companyPhone));
+        await sendSms(mobileE164(i.phone)!, inviteText(i.clientName, bookingUrl(i.token, origin), company, settings?.companyPhone, i.customerId ? 'customer' : 'prospect'));
         sent.push(i.id);
       } catch (e: any) {
         failed.push({ id: i.id, error: String(e?.message ?? e).slice(0, 300) });

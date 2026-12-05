@@ -17,7 +17,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!inv) return NextResponse.json({ error: 'Not found' }, { status: 404 });
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 }, select: { companyName: true, companyPhone: true } });
   const company = settings?.companyName ?? 'Ignite Safety';
-  const mail = inviteEmail(inv.clientName, bookingUrl(inv.token, req.nextUrl.origin), company, settings?.companyPhone);
+  const mail = inviteEmail(inv.clientName, bookingUrl(inv.token, req.nextUrl.origin), company, settings?.companyPhone, inv.customerId ? 'customer' : 'prospect');
   // Prefer the customer's current email (it may have been added after the invite was created).
   const cust = inv.customerId ? await prisma.customer.findUnique({ where: { id: inv.customerId }, select: { email: true } }) : null;
   const to = (cust?.email || inv.email || '').split(/[;,\s]+/).filter((x) => x.includes('@'));
