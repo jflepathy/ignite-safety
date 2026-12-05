@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
       where: {
         campaign,
         bookedAt: null,
+        dismissed: false,
+        OR: [{ review: null }, { review: 'KEPT' }],
         ...(ids ? { id: { in: ids } } : {}),
         ...(channel === 'email' ? { emailSentAt: null } : { smsSentAt: null }),
       },

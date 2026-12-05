@@ -1744,6 +1744,8 @@ model OutreachInvite {
   bookedAt         DateTime?
   workOrderId      String?
   lastError        String?
+  review           String? // unclear whether this lot was already serviced: shown to the user to decide
+  dismissed        Boolean   @default(false) // taken out of the campaign (by the user, or because already serviced)
   createdAt        DateTime  @default(now())
 
   @@unique([clientKey, campaign])

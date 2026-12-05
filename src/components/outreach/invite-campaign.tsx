@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/format-date';
 import { anyE164, bookingUrl, inviteText } from '@/lib/outreach-messages';
@@ -19,6 +19,7 @@ type Invite = {
   openedAt: string | null;
   bookedAt: string | null;
   lastError: string | null;
+  review: string | null;
   hasMobile: boolean;
   hasEmail: boolean;
   workOrder: { id: string; woNumber: string; scheduledDate: string | null; serviceType: string } | null;
@@ -44,21 +45,16 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
 
   useEffect(() => setYear(defaultYear), [month0, defaultYear]);
 
-  // Opening a month lists its clients straight away: the invites (links only,
-  // nothing is sent) are created automatically the first time.
-  const autoCreated = useRef<Set<string>>(new Set());
+  // Every time a month is opened the list is synced with who is actually due:
+  // new clients added, clients already serviced this cycle taken out (if no
+  // message was sent yet), unclear ones flagged for you to check.
+  const [sync, setSync] = useState<{ alreadyServiced: number; toCheck: number; removed: number } | null>(null);
   const load = useCallback(async () => {
+    const r = await fetch('/api/outreach/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign }) });
+    if (r.ok) setSync(await r.json());
     const res = await fetch(`/api/outreach/invites?campaign=${campaign}`);
-    if (!res.ok) return;
-    const d: Data = await res.json();
-    if (d.invites.length === 0 && eligible > 0 && !autoCreated.current.has(campaign)) {
-      autoCreated.current.add(campaign);
-      await fetch('/api/outreach/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign }) });
-      const again = await fetch(`/api/outreach/invites?campaign=${campaign}`);
-      if (again.ok) return setData(await again.json());
-    }
-    setData(d);
-  }, [campaign, eligible]);
+    if (res.ok) setData(await res.json());
+  }, [campaign]);
   useEffect(() => {
     setData(null);
     load();
@@ -67,11 +63,14 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
   async function create() {
     setBusy('create');
     setMsg('');
-    const res = await fetch('/api/outreach/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign }) });
-    const b = await res.json().catch(() => ({}));
-    setMsg(res.ok ? `${b.created} new invite${b.created === 1 ? '' : 's'} created.` : b.error || 'Could not create invites.');
+    await load();
     setBusy('');
-    load();
+  }
+
+  async function answer(inv: Invite, review: 'keep' | 'remove') {
+    await fetch(`/api/outreach/invites/${inv.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ review }) });
+    const res = await fetch(`/api/outreach/invites?campaign=${campaign}`);
+    if (res.ok) setData(await res.json());
   }
 
   async function send(channel: 'email' | 'sms') {
@@ -132,7 +131,7 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
   async function draftAll() {
     setBusy('email');
     setMsg('');
-    const todo = inv.filter((i) => i.hasEmail && !i.emailSentAt && !i.bookedAt);
+    const todo = inv.filter((i) => i.hasEmail && !i.emailSentAt && !i.bookedAt && !i.review);
     let done = 0;
     try {
       for (const i of todo) {
@@ -157,8 +156,9 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
   }
 
   const inv = data?.invites ?? [];
-  const toEmail = inv.filter((i) => i.hasEmail && !i.emailSentAt && !i.bookedAt).length;
-  const toSms = inv.filter((i) => i.hasMobile && !i.smsSentAt && !i.bookedAt).length;
+  const toEmail = inv.filter((i) => i.hasEmail && !i.emailSentAt && !i.bookedAt && !i.review).length;
+  const toSms = inv.filter((i) => i.hasMobile && !i.smsSentAt && !i.bookedAt && !i.review).length;
+  const toCheck = inv.filter((i) => i.review && !i.bookedAt).length;
   const stat = (label: string, n: number) => (
     <div className="rounded-lg bg-slate-50 px-3 py-2 text-center">
       <div className="text-lg font-semibold text-ink-900">{n}</div>
@@ -182,13 +182,20 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
             </select>
           </h3>
           <p className="text-xs text-slate-500">
-            Clients last serviced in {MONTHS[month0]} get a link to book their servicing. Bookings go straight into Work Orders as “Client booked”.
+            Clients whose {MONTHS[month0]} servicing is due (not already done this cycle) get a link to book it. Bookings go straight into Work Orders as “Client booked”.
           </p>
         </div>
         <button className="btn-secondary" disabled={!!busy} onClick={create}>
-          {busy === 'create' ? 'Creating…' : inv.length ? 'Add new clients' : `Create invites for ${eligible} clients`}
+          {busy === 'create' ? 'Refreshing…' : 'Refresh list'}
         </button>
       </div>
+      {!data && <p className="text-sm text-slate-400">Checking who is due…</p>}
+      {sync && (sync.alreadyServiced > 0 || toCheck > 0) && (
+        <p className="text-xs text-slate-500">
+          {sync.alreadyServiced > 0 && `${sync.alreadyServiced} client${sync.alreadyServiced === 1 ? ' was' : 's were'} already serviced this cycle and left out. `}
+          {toCheck > 0 && <span className="font-medium text-amber-700">{toCheck} need your check (marked below) before they get a message.</span>}
+        </p>
+      )}
 
       {inv.length > 0 && (
         <>
@@ -271,16 +278,29 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
                       )}
                     </div>
                     {i.lastError && !i.bookedAt && <div className="mt-1 text-xs text-red-600">{i.lastError}</div>}
+                    {i.review && !i.bookedAt && (
+                      <div className="mt-1 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                        <p>{i.review}</p>
+                        <div className="mt-1 flex gap-2">
+                          <button className="font-medium text-emerald-700 hover:underline" onClick={() => answer(i, 'keep')}>
+                            Still due: keep
+                          </button>
+                          <button className="font-medium text-red-600 hover:underline" onClick={() => answer(i, 'remove')}>
+                            Already done: remove
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     {!i.bookedAt && (
                       <span className="inline-flex gap-1">
-                        <button className="btn-secondary h-8 px-2 py-0 text-xs" onClick={() => oneTap(i, 'whatsapp')}>
+                        <button className="btn-secondary h-8 px-2 py-0 text-xs" disabled={!!i.review} onClick={() => oneTap(i, 'whatsapp')}>
                           WhatsApp
                         </button>
                         <button
                           className="btn-secondary h-8 px-2 py-0 text-xs"
-                          disabled={!!busy}
+                          disabled={!!busy || !!i.review}
                           onClick={() => oneTap(i, 'email')}
                           title={i.email ? `Saves a ready email to ${i.email} in your Outlook Drafts` : 'No email on file: the draft is saved without a recipient; add it in Outlook'}
                         >
