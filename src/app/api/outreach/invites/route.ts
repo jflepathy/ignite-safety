@@ -19,6 +19,14 @@ export async function GET(req: NextRequest) {
     ? await prisma.workOrder.findMany({ where: { id: { in: woIds } }, select: { id: true, woNumber: true, scheduledDate: true, serviceType: true } })
     : [];
   const woMap = new Map(wos.map((w) => [w.id, w]));
+  // Show the customer's current phone / email (they may have been added after the invite was created).
+  const custIds = [...new Set(invites.map((i) => i.customerId).filter(Boolean))] as string[];
+  const custs = custIds.length ? await prisma.customer.findMany({ where: { id: { in: custIds } }, select: { id: true, phone: true, email: true } }) : [];
+  const custMap = new Map(custs.map((c) => [c.id, c]));
+  const live = (i: (typeof invites)[number]) => {
+    const c = i.customerId ? custMap.get(i.customerId) : null;
+    return { phone: c?.phone || i.phone, email: c?.email || i.email };
+  };
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 }, select: { companyName: true, companyPhone: true } });
   return NextResponse.json({
     company: { name: settings?.companyName ?? 'Ignite Safety', phone: settings?.companyPhone ?? null },
@@ -26,8 +34,9 @@ export async function GET(req: NextRequest) {
     emailReady: !!process.env.RESEND_API_KEY,
     invites: invites.map((i) => ({
       ...i,
-      hasMobile: !!mobileE164(i.phone),
-      hasEmail: looksLikeEmail(i.email),
+      ...live(i),
+      hasMobile: !!mobileE164(live(i).phone),
+      hasEmail: looksLikeEmail(live(i).email),
       workOrder: i.workOrderId ? woMap.get(i.workOrderId) ?? null : null,
     })),
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/format-date';
 import { anyE164, bookingUrl, inviteText } from '@/lib/outreach-messages';
@@ -44,10 +44,21 @@ export default function InviteCampaign({ month0, eligible }: { month0: number; e
 
   useEffect(() => setYear(defaultYear), [month0, defaultYear]);
 
+  // Opening a month lists its clients straight away: the invites (links only,
+  // nothing is sent) are created automatically the first time.
+  const autoCreated = useRef<Set<string>>(new Set());
   const load = useCallback(async () => {
     const res = await fetch(`/api/outreach/invites?campaign=${campaign}`);
-    if (res.ok) setData(await res.json());
-  }, [campaign]);
+    if (!res.ok) return;
+    const d: Data = await res.json();
+    if (d.invites.length === 0 && eligible > 0 && !autoCreated.current.has(campaign)) {
+      autoCreated.current.add(campaign);
+      await fetch('/api/outreach/invites', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign }) });
+      const again = await fetch(`/api/outreach/invites?campaign=${campaign}`);
+      if (again.ok) return setData(await again.json());
+    }
+    setData(d);
+  }, [campaign, eligible]);
   useEffect(() => {
     setData(null);
     load();

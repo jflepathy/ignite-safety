@@ -18,7 +18,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 }, select: { companyName: true, companyPhone: true } });
   const company = settings?.companyName ?? 'Ignite Safety';
   const mail = inviteEmail(inv.clientName, bookingUrl(inv.token, req.nextUrl.origin), company, settings?.companyPhone);
-  const to = (inv.email ?? '').split(/[;,\s]+/).filter((x) => x.includes('@'));
+  // Prefer the customer's current email (it may have been added after the invite was created).
+  const cust = inv.customerId ? await prisma.customer.findUnique({ where: { id: inv.customerId }, select: { email: true } }) : null;
+  const to = (cust?.email || inv.email || '').split(/[;,\s]+/).filter((x) => x.includes('@'));
   try {
     const folder = await saveDraft(
       buildMime({ fromName: company, from: mailboxAddress()!, to, subject: mail.subject, html: mail.html, text: mail.text, attachments: [] })
