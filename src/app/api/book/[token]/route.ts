@@ -28,6 +28,7 @@ const Schema = z.object({
   other: z.number().int().min(0).max(999),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().trim().max(1000).optional().default(''),
+  serviceType: z.enum(['WORKSHOP', 'ONSITE']).optional(),
 });
 
 const bad = (msg: string, status = 400) => NextResponse.json({ error: msg }, { status });
@@ -48,7 +49,10 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
   const tomorrow = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 1);
   if (when.getTime() < tomorrow || !isWorkingDay(y, m - 1, day)) return bad('Please pick a working day from tomorrow onwards.');
 
-  const serviceType = serviceTypeFor({ extinguishers: d.extinguishers, hoseReels: d.hoseReels, detectors: d.detectors });
+  // Workshop is recommended for small quantities but the client may choose onsite;
+  // larger quantities or fixed equipment are always onsite.
+  const serviceType =
+    serviceTypeFor({ extinguishers: d.extinguishers, hoseReels: d.hoseReels, detectors: d.detectors }) === 'ONSITE' ? 'ONSITE' : d.serviceType ?? 'WORKSHOP';
   const zone = zoneOf(d.island, d.district);
   const reserved = zone ? zoneDays(zone, y, m - 1) : null;
   const specialDate = serviceType === 'ONSITE' && reserved && (day < reserved.from || day > reserved.to);
@@ -159,7 +163,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
   // ---- confirmations (best effort) ----
   const settings = await prisma.appSettings.findUnique({ where: { id: 1 } });
   const company = settings?.companyName ?? 'Ignite Safety';
-  const what = serviceType === 'WORKSHOP' ? `drop-off at our workshop${settings?.companyAddress ? ` (${settings.companyAddress})` : ''}` : `onsite visit at ${location}`;
+  const what = serviceType === 'WORKSHOP' ? `drop-off at our Shop${settings?.companyAddress ? ` (${settings.companyAddress})` : ''}` : `onsite visit at ${location}`;
   const items = counts.filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k.replace(/_/g, ' ').toLowerCase()}${n > 1 ? 's' : ''}`).join(', ');
   try {
     if (d.email) {
@@ -178,8 +182,8 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
       await sendEmail({
         to: settings.companyEmail,
         subject: `New online booking ${woNumber}: ${d.clientName} on ${formatDate(when)}`,
-        text: `${d.clientName} booked ${serviceType === 'WORKSHOP' ? 'a workshop drop-off' : 'an onsite visit'} for ${formatDate(when)}. Items: ${items}.\n${noteLines.join('\n')}\nWork order: ${req.nextUrl.origin}/work-orders/${wo.id}`,
-        html: `<p><b>${esc(d.clientName)}</b> booked ${serviceType === 'WORKSHOP' ? 'a workshop drop-off' : 'an onsite visit'} for <b>${formatDate(when)}</b>.</p><p>Items: ${items}<br>${noteLines.map((l) => esc(l!)).join('<br>')}</p><p><a href="${req.nextUrl.origin}/work-orders/${wo.id}">Open work order ${woNumber}</a></p>`,
+        text: `${d.clientName} booked ${serviceType === 'WORKSHOP' ? 'a drop-off at our Shop' : 'an onsite visit'} for ${formatDate(when)}. Items: ${items}.\n${noteLines.join('\n')}\nWork order: ${req.nextUrl.origin}/work-orders/${wo.id}`,
+        html: `<p><b>${esc(d.clientName)}</b> booked ${serviceType === 'WORKSHOP' ? 'a drop-off at our Shop' : 'an onsite visit'} for <b>${formatDate(when)}</b>.</p><p>Items: ${items}<br>${noteLines.map((l) => esc(l!)).join('<br>')}</p><p><a href="${req.nextUrl.origin}/work-orders/${wo.id}">Open work order ${woNumber}</a></p>`,
       });
     }
   } catch {

@@ -71,7 +71,11 @@ export default function BookingWizard({
   const year = Math.floor(monthIdx / 12);
   const month0 = monthIdx % 12;
 
-  const serviceType = serviceTypeFor({ extinguishers: f.extinguishers, hoseReels: f.hoseReels, detectors: f.detectors });
+  // Up to 5 extinguishers (no hose reels / detectors): the workshop is recommended,
+  // but the client may still ask for an onsite visit. More than that: onsite.
+  const recommendedType = serviceTypeFor({ extinguishers: f.extinguishers, hoseReels: f.hoseReels, detectors: f.detectors });
+  const [chosenType, setChosenType] = useState<'WORKSHOP' | 'ONSITE'>('WORKSHOP');
+  const serviceType = recommendedType === 'ONSITE' ? 'ONSITE' : chosenType;
   const zone = zoneOf(f.island, f.island === 'Mahe' ? f.district : null);
   const reserved = zone ? zoneDays(zone, year, month0) : null;
   const totalItems = f.extinguishers + f.hoseReels + f.fireBlankets + f.detectors + f.other;
@@ -106,7 +110,7 @@ export default function BookingWizard({
       const res = await fetch(`/api/book/${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...f, district: f.island === 'Mahe' ? f.district : '', date }),
+        body: JSON.stringify({ ...f, district: f.island === 'Mahe' ? f.district : '', date, serviceType }),
       });
       const b = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(b.error || 'Something went wrong, please try again.');
@@ -133,7 +137,7 @@ export default function BookingWizard({
         {b.date && <p className="text-slate-700">Date: <b>{niceDate(b.date)}</b></p>}
         <p className="text-slate-700">
           {b.serviceType === 'WORKSHOP'
-            ? `Please bring your equipment to our workshop${company.address ? `: ${company.address}` : ''}.`
+            ? `Please bring your equipment to our Shop${company.address ? `: ${company.address}` : ''}.`
             : 'Our technician will come to you. We will call before the visit.'}
         </p>
         {b.specialDate && <p className="text-amber-700">You picked a date outside the usual week for your area. We will contact you to confirm it.</p>}
@@ -237,18 +241,44 @@ export default function BookingWizard({
           {num('fireBlankets', 'Fire blankets')}
           {num('detectors', 'Smoke / heat detectors')}
           {num('other', 'Other items', 'e.g. emergency lights, alarm panel')}
-          <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-            {serviceType === 'WORKSHOP'
-              ? `With ${WORKSHOP_MAX_EXTINGUISHERS} extinguishers or fewer, please bring them to our workshop${company.address ? ` (${company.address})` : ''}.`
-              : 'Our technician will come to your premises.'}
-          </p>
+          <div className="mt-4 space-y-2">
+            <p className="text-sm font-medium text-slate-800">How would you like your servicing done?</p>
+            {recommendedType === 'WORKSHOP' ? (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    ['WORKSHOP', 'Bring to our Shop', `Recommended for ${WORKSHOP_MAX_EXTINGUISHERS} extinguishers or fewer.${company.address ? ` ${company.address}` : ''}`],
+                    ['ONSITE', 'Onsite visit', 'Our technician comes to your premises.'],
+                  ] as const
+                ).map(([k, title, sub]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setChosenType(k)}
+                    className={`rounded-lg border p-3 text-left ${chosenType === k ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
+                  >
+                    <span className="flex items-center gap-2 font-medium text-slate-800">
+                      {chosenType === k ? '◉' : '○'} {title}
+                      {k === 'WORKSHOP' && <span className="badge bg-emerald-100 text-emerald-700">Recommended</span>}
+                    </span>
+                    <span className="mt-1 block text-xs text-slate-500">{sub}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
+                Onsite visit: our technician will come to your premises
+                {f.extinguishers > WORKSHOP_MAX_EXTINGUISHERS ? ` (more than ${WORKSHOP_MAX_EXTINGUISHERS} extinguishers)` : ' (hose reels / detectors are serviced on site)'}.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
       {step === 3 && (
         <div className="space-y-3">
           <p className="text-sm text-slate-600">
-            {serviceType === 'WORKSHOP' ? 'Choose the day you will bring your equipment to the workshop.' : 'Choose the day for our visit.'}
+            {serviceType === 'WORKSHOP' ? 'Choose the day you will bring your equipment to our Shop.' : 'Choose the day for our visit.'}
           </p>
           {serviceType === 'ONSITE' && zone && reserved && (
             <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -328,7 +358,7 @@ export default function BookingWizard({
                 .join(', ')}
             </dd>
             <dt className="text-slate-500">Service</dt>
-            <dd className="col-span-2">{serviceType === 'WORKSHOP' ? 'You bring the equipment to our workshop' : 'Onsite visit'}</dd>
+            <dd className="col-span-2">{serviceType === 'WORKSHOP' ? 'You bring the equipment to our Shop' : 'Onsite visit'}</dd>
             <dt className="text-slate-500">Date</dt>
             <dd className="col-span-2 font-semibold">{niceDate(date)}{special ? ' (to be confirmed)' : ''}</dd>
           </dl>

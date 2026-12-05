@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { REGIONS, REGION_DISTRICTS } from '@/lib/regions';
 import SmartSchedulingModal from './smart-scheduling-modal';
+import { WORKSHOP_MAX_EXTINGUISHERS } from '@/lib/booking-zones';
 
 type Customer = {
   id: string;
@@ -58,7 +59,10 @@ export default function NewServiceRequestWizard({
   const [newCustomer, setNewCustomer] = useState({ displayName: '', phone: '', contactPerson: '', region: '', district: '' });
   const [creatingCustomer, setCreatingCustomer] = useState(false);
 
-  const [serviceType, setServiceType] = useState<'ONSITE' | 'WORKSHOP'>('ONSITE');
+  // Up to 5 extinguishers and no hose reels / detectors: workshop is recommended (outreach rule).
+  const recommendWorkshop = (c?: Record<string, number>) =>
+    !!c && (c.FIRE_EXTINGUISHER ?? 0) > 0 && (c.FIRE_EXTINGUISHER ?? 0) <= WORKSHOP_MAX_EXTINGUISHERS && !(c.HOSE_REEL ?? 0) && !(c.SMOKE_DETECTOR ?? 0) && !(c.HEAT_DETECTOR ?? 0);
+  const [serviceType, setServiceType] = useState<'ONSITE' | 'WORKSHOP'>(recommendWorkshop(initialCounts) ? 'WORKSHOP' : 'ONSITE');
   const [proposedDate, setProposedDate] = useState('');
   const [region, setRegion] = useState('');
   const [district, setDistrict] = useState('');
@@ -295,6 +299,9 @@ export default function NewServiceRequestWizard({
                       </button>
                     ))}
                   </div>
+                  {recommendWorkshop(counts) && (
+                    <p className="mt-1 text-xs text-emerald-700">Recommended: Workshop ({counts.FIRE_EXTINGUISHER} extinguisher{counts.FIRE_EXTINGUISHER === 1 ? '' : 's'})</p>
+                  )}
                 </div>
                 {serviceType === 'ONSITE' && (
                   <>
