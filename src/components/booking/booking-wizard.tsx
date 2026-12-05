@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import {
   ISLANDS,
   MAHE_DISTRICTS,
-  WORKSHOP_MAX_EXTINGUISHERS,
+  ONSITE_CHARGE_TEXT,
+  onsiteChargeApplies,
   ZONE_LABEL,
   isWorkingDay,
   serviceTypeFor,
@@ -71,11 +72,10 @@ export default function BookingWizard({
   const year = Math.floor(monthIdx / 12);
   const month0 = monthIdx % 12;
 
-  // Up to 5 extinguishers (no hose reels / detectors): the workshop is recommended,
-  // but the client may still ask for an onsite visit. More than that: onsite.
+  // The client always chooses Shop or onsite; the recommendation is preselected.
   const recommendedType = serviceTypeFor({ extinguishers: f.extinguishers, hoseReels: f.hoseReels, detectors: f.detectors });
-  const [chosenType, setChosenType] = useState<'WORKSHOP' | 'ONSITE'>('WORKSHOP');
-  const serviceType = recommendedType === 'ONSITE' ? 'ONSITE' : chosenType;
+  const [chosenType, setChosenType] = useState<'WORKSHOP' | 'ONSITE' | null>(null);
+  const serviceType = chosenType ?? recommendedType;
   const zone = zoneOf(f.island, f.island === 'Mahe' ? f.district : null);
   const reserved = zone ? zoneDays(zone, year, month0) : null;
   const totalItems = f.extinguishers + f.hoseReels + f.fireBlankets + f.detectors + f.other;
@@ -243,33 +243,28 @@ export default function BookingWizard({
           {num('other', 'Other items', 'e.g. emergency lights, alarm panel')}
           <div className="mt-4 space-y-2">
             <p className="text-sm font-medium text-slate-800">How would you like your servicing done?</p>
-            {recommendedType === 'WORKSHOP' ? (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {(
-                  [
-                    ['WORKSHOP', 'Bring to our Shop', `Recommended for ${WORKSHOP_MAX_EXTINGUISHERS} extinguishers or fewer.${company.address ? ` ${company.address}` : ''}`],
-                    ['ONSITE', 'Onsite visit', 'Our technician comes to your premises.'],
-                  ] as const
-                ).map(([k, title, sub]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setChosenType(k)}
-                    className={`rounded-lg border p-3 text-left ${chosenType === k ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
-                  >
-                    <span className="flex items-center gap-2 font-medium text-slate-800">
-                      {chosenType === k ? '◉' : '○'} {title}
-                      {k === 'WORKSHOP' && <span className="badge bg-emerald-100 text-emerald-700">Recommended</span>}
-                    </span>
-                    <span className="mt-1 block text-xs text-slate-500">{sub}</span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
-                Onsite visit: our technician will come to your premises
-                {f.extinguishers > WORKSHOP_MAX_EXTINGUISHERS ? ` (more than ${WORKSHOP_MAX_EXTINGUISHERS} extinguishers)` : ' (hose reels / detectors are serviced on site)'}.
-              </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ['WORKSHOP', 'Bring to our Shop'],
+                  ['ONSITE', 'Onsite visit'],
+                ] as const
+              ).map(([k, title]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setChosenType(k)}
+                  className={`rounded-lg border p-3 text-left ${serviceType === k ? 'border-brand-500 bg-brand-50' : 'border-slate-200 hover:bg-slate-50'}`}
+                >
+                  <span className="flex items-center gap-2 font-medium text-slate-800">
+                    {serviceType === k ? '◉' : '○'} {title}
+                    {recommendedType === k && <span className="badge bg-emerald-100 text-emerald-700">Recommended</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {serviceType === 'ONSITE' && onsiteChargeApplies(totalItems) && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{ONSITE_CHARGE_TEXT}</p>
             )}
           </div>
         </div>
@@ -281,12 +276,7 @@ export default function BookingWizard({
             {serviceType === 'WORKSHOP' ? 'Choose the day you will bring your equipment to our Shop.' : 'Choose the day for our visit.'}
           </p>
           {serviceType === 'ONSITE' && zone && reserved && (
-            <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-              We visit <b>{ZONE_LABEL[zone]}</b> from the {reserved.from}
-              {reserved.from === 1 ? 'st' : reserved.from === 22 ? 'nd' : 'th'} to the {reserved.to}
-              {reserved.to === 31 ? 'st' : reserved.to === 22 ? 'nd' : 'th'} of the month (green days). If those days don&apos;t suit
-              you, pick another day and we will confirm it with you.
-            </p>
+            <p className="text-sm text-emerald-800">Green days: our visit days for {ZONE_LABEL[zone]}.</p>
           )}
           <div className="flex items-center justify-between">
             <button type="button" className="btn-secondary h-9" disabled={monthIdx <= startIdx} onClick={() => setMonthIdx((x) => x - 1)}>
@@ -330,7 +320,7 @@ export default function BookingWizard({
             )}
           </div>
           {date && <p className="text-sm text-slate-700">Selected: <b>{niceDate(date)}</b></p>}
-          {special && <p className="text-sm text-amber-700">This day is outside the usual week for your area. You can still book it; we will contact you to confirm.</p>}
+          {special && <p className="text-sm text-amber-700">We will call you to confirm this day.</p>}
         </div>
       )}
 
@@ -358,7 +348,9 @@ export default function BookingWizard({
                 .join(', ')}
             </dd>
             <dt className="text-slate-500">Service</dt>
-            <dd className="col-span-2">{serviceType === 'WORKSHOP' ? 'You bring the equipment to our Shop' : 'Onsite visit'}</dd>
+            <dd className="col-span-2">
+              {serviceType === 'WORKSHOP' ? 'You bring the equipment to our Shop' : 'Onsite visit'}
+            </dd>
             <dt className="text-slate-500">Date</dt>
             <dd className="col-span-2 font-semibold">{niceDate(date)}{special ? ' (to be confirmed)' : ''}</dd>
           </dl>

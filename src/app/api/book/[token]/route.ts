@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
 import { nextDocumentNumber } from '@/lib/numbering';
 import { sendEmail } from '@/lib/email';
-import { ISLANDS, ZONE_LABEL, isWorkingDay, serviceTypeFor, zoneDays, zoneOf } from '@/lib/booking-zones';
+import { ISLANDS, ZONE_LABEL, isWorkingDay, onsiteChargeApplies, serviceTypeFor, zoneDays, zoneOf } from '@/lib/booking-zones';
 import { looksLikeEmail, esc } from '@/lib/outreach-invites';
 import { formatDate } from '@/lib/format-date';
 
@@ -52,7 +52,9 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
   // Workshop is recommended for small quantities but the client may choose onsite;
   // larger quantities or fixed equipment are always onsite.
   const serviceType =
-    serviceTypeFor({ extinguishers: d.extinguishers, hoseReels: d.hoseReels, detectors: d.detectors }) === 'ONSITE' ? 'ONSITE' : d.serviceType ?? 'WORKSHOP';
+    d.serviceType ?? serviceTypeFor({ extinguishers: d.extinguishers, hoseReels: d.hoseReels, detectors: d.detectors });
+  const itemCount = d.extinguishers + d.hoseReels + d.fireBlankets + d.detectors + d.other;
+  const travelCharge = serviceType === 'ONSITE' && onsiteChargeApplies(itemCount);
   const zone = zoneOf(d.island, d.district);
   const reserved = zone ? zoneDays(zone, y, m - 1) : null;
   const specialDate = serviceType === 'ONSITE' && reserved && (day < reserved.from || day > reserved.to);
@@ -110,6 +112,7 @@ export async function POST(req: NextRequest, { params }: { params: { token: stri
     zone ? `Area: ${ZONE_LABEL[zone]}` : null,
     specialDate ? `Special date: outside the reserved ${ZONE_LABEL[zone!]} week (${reserved!.from}-${reserved!.to}) - please confirm with the client.` : null,
     d.other ? `Other items: ${d.other}` : null,
+    travelCharge ? `Client chose onsite with ${itemCount} item${itemCount === 1 ? '' : 's'}: travel charge Rs 50-150 applies (told to the client).` : null,
     d.notes ? `Client notes: ${d.notes}` : null,
   ].filter(Boolean);
 

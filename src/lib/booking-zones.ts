@@ -77,12 +77,17 @@ export function isWorkingDay(year: number, month0: number, day: number) {
 }
 
 /**
- * Workshop or onsite: up to 5 portable extinguishers (and no fixed
- * equipment such as hose reels or detectors) are
- * brought to the workshop; anything more and we go to the client.
+ * Shop (workshop) or onsite. The client always chooses; the Shop is
+ * recommended below 10 extinguishers (and no fixed equipment such as hose
+ * reels or detectors). An onsite visit for fewer than 10 items carries a
+ * travel charge of Rs 50 to 150 (agreed with the user 2026-12-05); from 10
+ * items the visit is free, which is deliberately not said to the client.
  */
-export const WORKSHOP_MAX_EXTINGUISHERS = 5;
+export const SHOP_RECOMMENDED_BELOW = 10;
+export const ONSITE_CHARGE_BELOW = 10;
+export const ONSITE_CHARGE_TEXT = 'A travel charge of Rs 50 to 150 applies for an onsite visit.';
 export function serviceTypeFor(counts: { extinguishers: number; hoseReels: number; detectors: number }): 'WORKSHOP' | 'ONSITE' {
   const fixed = counts.hoseReels + counts.detectors;
-  return counts.extinguishers <= WORKSHOP_MAX_EXTINGUISHERS && fixed === 0 ? 'WORKSHOP' : 'ONSITE';
+  return counts.extinguishers < SHOP_RECOMMENDED_BELOW && fixed === 0 ? 'WORKSHOP' : 'ONSITE';
 }
+export const onsiteChargeApplies = (totalItems: number) => totalItems < ONSITE_CHARGE_BELOW;
