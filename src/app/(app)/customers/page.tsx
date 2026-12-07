@@ -10,7 +10,7 @@ export default async function CustomersPage() {
     prisma.customer.findMany({
       where: { deletedAt: null },
       include: { _count: { select: { equipment: true, invoices: true, workOrders: true } } },
-      orderBy: { displayName: 'asc' },
+      orderBy: { createdAt: 'desc' },
     }),
     getServerSession(authOptions),
   ]);

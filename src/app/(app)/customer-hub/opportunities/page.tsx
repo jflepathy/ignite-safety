@@ -3,6 +3,7 @@ import { formatMoney } from '@/lib/money';
 import QuickAddButton from '@/components/shared/quick-add-button';
 import OpportunityStageSelect from '@/components/customer-hub/opportunity-stage-select';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 const STAGES = ['PROSPECTING', 'QUALIFICATION', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'];
 
@@ -55,7 +56,7 @@ export default async function OpportunitiesPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Name</th>
@@ -87,7 +88,7 @@ export default async function OpportunitiesPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

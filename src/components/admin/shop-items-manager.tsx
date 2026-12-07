@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QuickEditButton from '@/components/shared/quick-edit-button';
 import { EQUIPMENT_CATEGORIES } from '@/lib/equipment-categories';
+import SortTable from '@/components/shared/sort-table';
 
 type Item = {
   id: string;
@@ -168,7 +169,7 @@ export default function ShopItemsManager({ items, currency, canEdit }: { items: 
         onChange={(e) => setQuery(e.target.value)}
       />
 
-      <table className="w-full text-sm">
+      <SortTable className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-2">SKU</th>
@@ -260,7 +261,7 @@ export default function ShopItemsManager({ items, currency, canEdit }: { items: 
             </tr>
           ))}
         </tbody>
-      </table>
+      </SortTable>
 
       {canEdit && (
       <div className="space-y-3 rounded-lg bg-slate-50 p-4">

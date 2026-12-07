@@ -7,6 +7,7 @@ import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/format-date';
 import { StatusBadge } from '@/components/status-badge';
 import QuickEditButton from '@/components/shared/quick-edit-button';
+import SortTable from '@/components/shared/sort-table';
 
 function toDateInput(d: Date | null) {
   return d ? d.toISOString().slice(0, 10) : '';
@@ -35,7 +36,7 @@ export default async function PurchaseOrdersPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">PO #</th>
@@ -98,7 +99,7 @@ export default async function PurchaseOrdersPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

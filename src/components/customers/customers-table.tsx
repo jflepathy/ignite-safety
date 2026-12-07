@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import QuickEditButton from '@/components/shared/quick-edit-button';
 import DeleteRecordButton from '@/components/shared/delete-record-button';
+import SortTable from '@/components/shared/sort-table';
 
 type Customer = {
   id: string;
@@ -81,7 +82,7 @@ export default function CustomersTable({
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Name</th>
@@ -185,7 +186,7 @@ export default function CustomersTable({
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

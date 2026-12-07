@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function TimeTrackingPage() {
   const activities = await prisma.timeActivity.findMany({
@@ -35,7 +36,7 @@ export default async function TimeTrackingPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Date</th>
@@ -63,7 +64,7 @@ export default async function TimeTrackingPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import InventoryTable from '@/components/inventory/inventory-table';
 
 export default async function InventoryPage() {
   const [items, settings] = await Promise.all([
-    prisma.shopItem.findMany({ orderBy: { sku: 'asc' } }),
+    prisma.shopItem.findMany({ orderBy: { createdAt: 'desc' } }),
     prisma.appSettings.findUnique({ where: { id: 1 } }),
   ]);
   const currency = settings?.currencyCode ?? 'SCR';

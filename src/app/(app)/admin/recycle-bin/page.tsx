@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { formatMoney } from '@/lib/money';
 import { formatDateTime } from '@/lib/format-date';
 import RestoreButton from '@/components/admin/restore-button';
+import SortTable from '@/components/shared/sort-table';
 
 // Session 22, round 10 — admin-only Recycle Bin (route-gated by
 // middleware.ts's '/admin' rule, same as every other Settings page).
@@ -122,7 +123,7 @@ export default async function RecycleBinPage() {
             <div className="border-b border-slate-100 px-4 py-3">
               <h2 className="text-sm font-semibold text-ink-900">{s.title}</h2>
             </div>
-            <table className="w-full text-sm">
+            <SortTable className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
                   <th className="px-4 py-2">Name / Number</th>
@@ -145,7 +146,7 @@ export default async function RecycleBinPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         ))}
     </div>

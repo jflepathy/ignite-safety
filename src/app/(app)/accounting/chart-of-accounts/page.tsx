@@ -8,6 +8,7 @@ import RemoveDepositAccountButton from '@/components/accounting/remove-deposit-a
 import Link from 'next/link';
 import { formatMoney } from '@/lib/money';
 import { accountTotals, naturalBalance } from '@/lib/ledger-reports';
+import SortTable from '@/components/shared/sort-table';
 
 const TYPES = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
 
@@ -60,7 +61,7 @@ export default async function ChartOfAccountsPage() {
             <div className="border-b border-slate-100 px-4 py-3">
               <h2 className="text-sm font-semibold text-ink-900">{g.type}</h2>
             </div>
-            <table className="w-full text-sm">
+            <SortTable className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
                   <th className="px-4 py-2">Code</th>
@@ -158,7 +159,7 @@ export default async function ChartOfAccountsPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </SortTable>
           </div>
         ))}
       </div>

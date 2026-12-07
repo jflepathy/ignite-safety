@@ -5,6 +5,7 @@ import QuickAddButton from '@/components/shared/quick-add-button';
 import QuickEditButton from '@/components/shared/quick-edit-button';
 import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 function toDateInput(d: Date | null) {
   return d ? d.toISOString().slice(0, 10) : '';
@@ -15,7 +16,7 @@ const EMPLOYMENT_TYPES = ['Permanent', 'Contract', 'Part-Time', 'Probation'];
 export default async function EmployeesPage({ searchParams }: { searchParams: { showInactive?: string } }) {
   const showInactive = searchParams?.showInactive === '1';
   const [allEmployees, settings, session] = await Promise.all([
-    prisma.employee.findMany({ orderBy: { name: 'asc' } }),
+    prisma.employee.findMany({ orderBy: { createdAt: 'desc' } }),
     prisma.appSettings.findUnique({ where: { id: 1 } }),
     getServerSession(authOptions),
   ]);
@@ -79,7 +80,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Name</th>
@@ -176,7 +177,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: { 
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

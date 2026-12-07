@@ -2,8 +2,10 @@ import { prisma } from '@/lib/prisma';
 import { computeOutreachList } from '@/lib/scheduling';
 import { loadBatchClients } from '@/lib/servicing-batches';
 import OutreachClient from '@/components/outreach/outreach-client';
+import { closeServicedRequests } from '@/lib/service-request-cleanup';
 
 export default async function OutreachPage() {
+  await closeServicedRequests().catch(() => 0);
   const [rows, customers, scheduledCount, technicians, pendingRequests, settings, batchClients] = await Promise.all([
     computeOutreachList(),
     prisma.customer.findMany({

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import QuickAddButton from '@/components/shared/quick-add-button';
 import LeadStatusSelect from '@/components/customer-hub/lead-status-select';
+import SortTable from '@/components/shared/sort-table';
 
 const STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'UNQUALIFIED', 'CONVERTED'];
 
@@ -36,7 +37,7 @@ export default async function LeadsPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Name</th>
@@ -68,7 +69,7 @@ export default async function LeadsPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

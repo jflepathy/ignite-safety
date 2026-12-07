@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import ScheduledJobsPanel from '@/components/admin/scheduled-jobs-panel';
 import { formatDateTime } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function ScheduledJobsPage() {
   const [runs, settings] = await Promise.all([
@@ -23,7 +24,7 @@ export default async function ScheduledJobsPage() {
         <div className="border-b border-slate-100 px-4 py-3">
           <h2 className="text-sm font-semibold text-ink-900">Recent runs</h2>
         </div>
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <tbody>
             {runs.map((r) => (
               <tr key={r.id} className="border-b border-slate-50 align-top">
@@ -39,7 +40,7 @@ export default async function ScheduledJobsPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

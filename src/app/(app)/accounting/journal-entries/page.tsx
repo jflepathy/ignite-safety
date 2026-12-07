@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
 import { formatMoney } from '@/lib/money';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function JournalEntriesPage() {
   const [entries, settings] = await Promise.all([
@@ -36,7 +37,7 @@ export default async function JournalEntriesPage() {
                 </div>
                 <p className="text-sm font-medium text-ink-900">{formatMoney(total, currency)}</p>
               </div>
-              <table className="w-full text-sm">
+              <SortTable className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
                     <th className="px-4 py-2">Account</th>
@@ -55,7 +56,7 @@ export default async function JournalEntriesPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           );
         })}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { formatMoney } from '@/lib/money';
 import { StatusBadge } from '@/components/status-badge';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function SalesOrdersPage() {
   const [orders, settings] = await Promise.all([
@@ -24,7 +25,7 @@ export default async function SalesOrdersPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Order #</th>
@@ -54,7 +55,7 @@ export default async function SalesOrdersPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

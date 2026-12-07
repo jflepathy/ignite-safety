@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { StatusBadge } from '@/components/status-badge';
 import { formatMoney } from '@/lib/money';
+import { useSortable } from '@/components/shared/sortable';
 
 export type DocRow = {
   id: string;
@@ -109,6 +110,19 @@ export default function BillingTabsClient({
   }, [activeRows, query]);
 
   const showTypeColumn = tab === 'all' || tab === 'documents';
+  const sortable = useSortable(
+    filteredRows,
+    {
+      type: (d) => TYPE_LABEL[d.docType],
+      number: (d) => d.number,
+      customer: (d) => d.customerName,
+      date: (d) => d.dateSort,
+      total: (d) => Number(d.total),
+      balance: (d) => (d.balanceDue === null ? null : Number(d.balanceDue)),
+      status: (d) => d.status,
+    },
+    { key: 'date', dir: 'desc' }
+  );
 
   // The "+ New ..." actions are scoped to whichever tab is actually showing
   // (client-side `tab` state, not the server's `initialTab` prop, so the
@@ -168,17 +182,17 @@ export default function BillingTabsClient({
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
-            {showTypeColumn && <th className="px-4 py-3">Type</th>}
-            <th className="px-4 py-3">Number</th>
-            <th className="px-4 py-3">Customer</th>
-            <th className="px-4 py-3">Date</th>
-            <th className="px-4 py-3 text-right">Total</th>
-            <th className="px-4 py-3 text-right">Balance</th>
-            <th className="px-4 py-3">Status</th>
+            {showTypeColumn && sortable.header('type', 'Type', 'px-4 py-3')}
+            {sortable.header('number', 'Number', 'px-4 py-3')}
+            {sortable.header('customer', 'Customer', 'px-4 py-3')}
+            {sortable.header('date', 'Date', 'px-4 py-3')}
+            {sortable.header('total', 'Total', 'px-4 py-3 text-right')}
+            {sortable.header('balance', 'Balance', 'px-4 py-3 text-right')}
+            {sortable.header('status', 'Status', 'px-4 py-3')}
           </tr>
         </thead>
         <tbody>
-          {filteredRows.map((d) => (
+          {sortable.sorted.map((d) => (
             <tr key={`${d.docType}-${d.id}`} className="border-b border-slate-50 hover:bg-slate-50">
               {showTypeColumn && (
                 <td className="px-4 py-3">

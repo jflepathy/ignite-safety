@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { EQUIPMENT_CATEGORIES } from '@/lib/equipment-categories';
 import { formatDate } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 type Row = {
   id: string;
@@ -157,7 +158,7 @@ export default function EquipmentManager({ rows, customers, isAdmin }: { rows: R
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Customer</th>
@@ -208,7 +209,7 @@ export default function EquipmentManager({ rows, customers, isAdmin }: { rows: R
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
 
       {form && (

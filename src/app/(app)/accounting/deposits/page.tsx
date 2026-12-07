@@ -5,6 +5,7 @@ import { formatDate } from '@/lib/format-date';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import UndoDepositButton from '@/components/accounting/undo-deposit-button';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function DepositsPage() {
   const [deposits, settings] = await Promise.all([
@@ -28,7 +29,7 @@ export default async function DepositsPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Date</th>
@@ -58,7 +59,7 @@ export default async function DepositsPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

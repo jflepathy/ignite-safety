@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import QuickEditButton from '@/components/shared/quick-edit-button';
+import SortTable from '@/components/shared/sort-table';
 
 type User = {
   id: string;
@@ -97,7 +98,7 @@ export default function UsersManager({ users, unlinkedEmployees = [] }: { users:
 
   return (
     <div className="card space-y-4 p-6">
-      <table className="w-full text-sm">
+      <SortTable className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs uppercase text-slate-500">
             <th className="py-2">Name</th>
@@ -161,7 +162,7 @@ export default function UsersManager({ users, unlinkedEmployees = [] }: { users:
             );
           })}
         </tbody>
-      </table>
+      </SortTable>
 
       <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-3 lg:grid-cols-7">
         <select

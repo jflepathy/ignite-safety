@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { formatDateTime } from '@/lib/format-date';
+import SortTable from '@/components/shared/sort-table';
 
 export default async function AuditLogPage() {
   const logs = await prisma.auditLog.findMany({
@@ -16,7 +17,7 @@ export default async function AuditLogPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">When</th>
@@ -45,7 +46,7 @@ export default async function AuditLogPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );

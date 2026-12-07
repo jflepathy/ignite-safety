@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/format-date';
 import QuickAddButton from '@/components/shared/quick-add-button';
 import QuickEditButton from '@/components/shared/quick-edit-button';
 import DownloadExpensePdfButton from '@/components/expenses/download-expense-pdf-button';
+import SortTable from '@/components/shared/sort-table';
 
 const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'CHEQUE', 'OTHER'];
 
@@ -68,7 +69,7 @@ export default async function ExpensesPage() {
       </div>
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
+        <SortTable className="w-full text-sm">
           <thead>
             <tr className="border-b border-slate-100 text-left text-xs uppercase text-slate-500">
               <th className="px-4 py-3">Expense No.</th>
@@ -155,7 +156,7 @@ export default async function ExpensesPage() {
               </tr>
             )}
           </tbody>
-        </table>
+        </SortTable>
       </div>
     </div>
   );
