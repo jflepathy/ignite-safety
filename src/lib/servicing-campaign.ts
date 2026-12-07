@@ -37,7 +37,7 @@ export type CampaignResult = {
   covered: { key: string; note: string }[];
 };
 
-type Ev = { date: Date; total: number; ext: number; label: string };
+type Ev = { date: Date; total: number; ext: number; label: string; future?: boolean };
 
 const total = (b: { extinguishers: number; hoseReels: number; fireBlankets: number; detectors: number; otherItems: number }) =>
   b.extinguishers + b.hoseReels + b.fireBlankets + b.detectors + b.otherItems;
@@ -50,7 +50,7 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
   const month0 = m - 1;
   const start = new Date(Date.UTC(y, month0, 1));
 
-  const [batches, invoices] = await Promise.all([
+  const [batches, invoices, workOrders] = await Promise.all([
     prisma.servicingBatch.findMany({
       include: { customer: { select: { displayName: true, phone: true, email: true, deletedAt: true } } },
       orderBy: { serviceDate: 'asc' },
@@ -59,6 +59,11 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
     prisma.invoice.findMany({
       where: { status: { in: ['SENT', 'PARTIAL', 'PAID', 'OVERDUE'] }, deletedAt: null, issueDate: { gte: new Date('2026-09-22T00:00:00Z') } },
       select: { customerId: true, issueDate: true, invoiceNumber: true, lineItems: { select: { description: true, quantity: true } } },
+    }),
+    // A work order raised (even if not done yet) means the client is being serviced: clear them as soon as it exists.
+    prisma.workOrder.findMany({
+      where: { deletedAt: null, status: { not: 'CANCELLED' }, createdAt: { gte: new Date('2026-09-22T00:00:00Z') } },
+      select: { customerId: true, woNumber: true, status: true, scheduledDate: true, completedAt: true, createdAt: true },
     }),
   ]);
 
@@ -80,6 +85,15 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
     const ext = lines.filter((l) => /extinguish|f\/?ext/i.test(l.description)).reduce((s, l) => s + Number(l.quantity), 0);
     if (!invEvents.has(k)) invEvents.set(k, []);
     invEvents.get(k)!.push({ date: inv.issueDate, total: n, ext, label: `invoice ${inv.invoiceNumber}` });
+  }
+
+  const woEvents = new Map<string, Ev[]>();
+  for (const w of workOrders) {
+    const k = keyOfCustomer.get(w.customerId);
+    if (!k) continue;
+    const date = w.completedAt ?? w.scheduledDate ?? w.createdAt;
+    if (!woEvents.has(k)) woEvents.set(k, []);
+    woEvents.get(k)!.push({ date, total: 0, ext: 0, label: `work order ${w.woNumber}${w.status === 'COMPLETED' ? '' : ', booked'}`, future: true } as Ev);
   }
 
   const out: CampaignResult = { due: [], query: [], covered: [] };
@@ -108,7 +122,7 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
 
     const anniversary = addMonths(lot.serviceDate, 12);
     const lotTotal = total(lot);
-    const events: (Ev & { ownLot: boolean })[] = [
+    const allEvents: (Ev & { ownLot: boolean; future?: boolean })[] = [
       ...list.filter((b) => b.serviceDate > lot.serviceDate).map((b) => ({
         date: b.serviceDate,
         total: total(b),
@@ -120,7 +134,10 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
           list.some((o) => o !== b && o.batchMonth.getUTCMonth() === b.batchMonth.getUTCMonth() && o.serviceDate.getUTCFullYear() < b.serviceDate.getUTCFullYear()),
       })),
       ...(invEvents.get(key) ?? []).filter((e) => e.date > lot.serviceDate).map((e) => ({ ...e, ownLot: false })),
-    ].filter((e) => differenceInCalendarDays(e.date, lot.serviceDate) >= 150 && e.date <= now);
+      ...(woEvents.get(key) ?? []).filter((e) => e.date > lot.serviceDate).map((e) => ({ ...e, ownLot: false })),
+    ];
+    // Work orders may be booked for a future date; other servicing must have happened already.
+    const events = allEvents.filter((e) => differenceInCalendarDays(e.date, lot.serviceDate) >= 150 && (e.future || e.date <= now));
 
     let verdict: 'due' | 'query' | 'covered' = 'due';
     let note = '';
@@ -128,7 +145,7 @@ export async function computeCampaign(campaign: string, now = new Date()): Promi
     for (const e of events.sort((a, b) => a.date.getTime() - b.date.getTime())) {
       const dist = Math.abs(differenceInCalendarDays(e.date, anniversary));
       const match = similar(lotTotal, e.total);
-      const what = `${e.ext || e.total} ${e.ext ? 'F/Ext' : 'items'} on ${d2(e.date)} (${e.label})`;
+      const what = e.total ? `${e.ext || e.total} ${e.ext ? 'F/Ext' : 'items'} on ${d2(e.date)} (${e.label})` : `on ${d2(e.date)} (${e.label})`;
       if (dist <= 31 || annualOnly || (dist <= 75 && match && !e.ownLot)) {
         verdict = 'covered';
         note = `Serviced ${what}`;
