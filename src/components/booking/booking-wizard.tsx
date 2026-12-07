@@ -67,7 +67,10 @@ export default function BookingWizard({
   // Calendar starts on the campaign month (or this month if the campaign is past) and allows 3 months.
   const now = new Date();
   const [cy, cm] = campaign.split('-').map(Number);
-  const startIdx = Math.max(cy * 12 + cm - 1, now.getFullYear() * 12 + now.getMonth());
+  // Opens on the campaign month, but any month from the current one is bookable
+  // (e.g. a January client can still book in December).
+  const minIdx = now.getFullYear() * 12 + now.getMonth();
+  const startIdx = Math.max(cy * 12 + cm - 1, minIdx);
   const [monthIdx, setMonthIdx] = useState(startIdx);
   const year = Math.floor(monthIdx / 12);
   const month0 = monthIdx % 12;
@@ -279,7 +282,7 @@ export default function BookingWizard({
             <p className="text-sm text-emerald-800">Green days: our visit days for {ZONE_LABEL[zone]}.</p>
           )}
           <div className="flex items-center justify-between">
-            <button type="button" className="btn-secondary h-9" disabled={monthIdx <= startIdx} onClick={() => setMonthIdx((x) => x - 1)}>
+            <button type="button" className="btn-secondary h-9" disabled={monthIdx <= minIdx} onClick={() => setMonthIdx((x) => x - 1)}>
               ‹
             </button>
             <p className="font-semibold text-slate-800">
