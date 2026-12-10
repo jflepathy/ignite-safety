@@ -172,6 +172,34 @@ export async function checkMailbox(): Promise<{ drafts: string }> {
   }
 }
 
+/** Admin diagnostics: folders, and the newest messages in Drafts (subject, date, flags). */
+export async function inspectDrafts(): Promise<{ folders: string[]; drafts: string; total: number; recent: string[] }> {
+  const c = await openImap();
+  try {
+    await c.until(null);
+    await c.send(`a1 LOGIN ${q(process.env.MAILBOX_USER!)} ${q(process.env.MAILBOX_PASS!)}\r\n`);
+    ok(await c.until('a1'), 'a1', 'login');
+    await c.send('a2 LIST "" "*"\r\n');
+    const list = await c.until('a2');
+    const folders = list.split(CRLF).filter((l) => l.startsWith('* LIST')).map((l) => l.replace(/^\* LIST /, ''));
+    const folder = draftsFolder(list);
+    await c.send(`a3 EXAMINE ${q(folder)}\r\n`);
+    const ex = await c.until('a3');
+    const total = Number(/\* (\d+) EXISTS/.exec(ex)?.[1] ?? 0);
+    let recent: string[] = [];
+    if (total > 0) {
+      const from = Math.max(1, total - 9);
+      await c.send(`a4 FETCH ${from}:${total} (FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (SUBJECT TO)])\r\n`);
+      const f = await c.until('a4');
+      recent = f.split(/\r\n\* /).map((x) => x.replace(/\r\n/g, ' ').slice(0, 220));
+    }
+    await c.send('a5 LOGOUT\r\n');
+    return { folders, drafts: folder, total, recent };
+  } finally {
+    await c.close();
+  }
+}
+
 /** Append the message to the Drafts folder. Returns the folder name used. */
 export async function saveDraft(mime: string): Promise<string> {
   if (!mailboxConfigured()) throw new Error('The mailbox is not set up on the server yet.');
