@@ -293,7 +293,19 @@ export default function PosClient({
       });
       if (!res.ok) throw new Error('Failed to complete & sync this work order.');
       setStatus('COMPLETED');
-      if (!isAdminPreview && !workOrder.invoiceId) setShowBillingBridge(true);
+      // Admin: close the POS and go back to the work order.
+      // Technician: offer billing if the job isn't invoiced yet, otherwise back to their list.
+      if (isAdminPreview) {
+        router.push(`/work-orders/${workOrder.id}`);
+        router.refresh();
+        return;
+      }
+      if (!workOrder.invoiceId) setShowBillingBridge(true);
+      else {
+        router.push(backHref);
+        router.refresh();
+        return;
+      }
       router.refresh();
     } catch (e: any) {
       setError(e.message);
