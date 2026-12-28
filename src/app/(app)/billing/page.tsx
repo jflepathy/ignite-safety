@@ -22,7 +22,7 @@ export default async function BillingPage({
       where: { deletedAt: null },
       include: { customer: true, payments: true },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 1000,
     }),
     // Invoices and Sales Receipts draw from the same shared numbering
     // sequence (invoiceNextSeq/invoicePrefix — see the Sales Receipt POST
@@ -31,18 +31,18 @@ export default async function BillingPage({
     prisma.salesReceipt.findMany({
       include: { customer: true },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 1000,
     }),
     prisma.estimate.findMany({
       where: { deletedAt: null },
       include: { customer: true },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 1000,
     }),
     prisma.creditNote.findMany({
       include: { customer: true, invoice: true },
       orderBy: { createdAt: 'desc' },
-      take: 100,
+      take: 1000,
     }),
   ]);
   const curr = settings?.currencyCode ?? currency;
