@@ -24,8 +24,9 @@ export default function SalesReceiptFormClient({
   recordId?: string;
   initial?: {
     partyId?: string;
-    lines?: { key: string; shopItemId: string | null; description: string; quantity: number; unitPrice: number; taxRateId: string | null }[];
+    lines?: { key: string; shopItemId: string | null; description: string; quantity: number; unitPrice: number; discountPercent?: number; taxRateId: string | null }[];
     extraValues?: Record<string, any>;
+    globalDiscountPercent?: number;
   };
 }) {
   return (
@@ -41,6 +42,7 @@ export default function SalesReceiptFormClient({
       printableDetailPath="/billing/sales-receipts"
       documentLabel="Sales Receipt"
       enablePartyCombobox
+      enableDiscount
       printAfterSaveDefault
       mode={mode}
       recordId={recordId}

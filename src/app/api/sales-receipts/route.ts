@@ -30,6 +30,7 @@ const LineSchema = z.object({
   description: z.string().min(1),
   quantity: z.number().nonnegative(), // 0 = description-only line (Session 22, round 19)
   unitPrice: z.number().nonnegative(),
+  discountPercent: z.number().min(0).max(100).default(0),
   taxRateId: z.string().optional().nullable(),
   taxRatePercent: z.number().min(0).max(100).default(0),
 });
@@ -40,6 +41,7 @@ const CreateSchema = z.object({
   // Bank / cash account the money went into; empty = Undeposited Funds.
   bankAccountId: z.string().optional().nullable(),
   notes: z.string().optional(),
+  globalDiscountPercent: z.number().min(0).max(100).default(0),
   lineItems: z.array(LineSchema).min(1),
 });
 
@@ -64,7 +66,7 @@ export async function POST(req: NextRequest) {
   const locked = await closedPeriodResponse(new Date());
   if (locked) return locked;
 
-  const totals = computeDocumentTotals(data.lineItems, 0);
+  const totals = computeDocumentTotals(data.lineItems, data.globalDiscountPercent);
   // Sales Receipts share the Invoice numbering counter (QuickBooks-style
   // combined sales-form numbering, per the 22 Sep 2026 QuickBooks migration
   // — see nextDocumentNumber() and the Session 9 project notes). This is
@@ -81,6 +83,8 @@ export async function POST(req: NextRequest) {
       paymentMethod: data.paymentMethod,
       bankAccountId: data.bankAccountId || null,
       subtotal: totals.subtotal,
+      globalDiscountPercent: data.globalDiscountPercent,
+      discountTotal: totals.discountTotal,
       taxTotal: totals.taxTotal,
       total: totals.total,
       notes: data.notes,

@@ -681,6 +681,9 @@ model SalesReceipt {
   saleDate      DateTime      @default(now())
   paymentMethod PaymentMethod @default(CASH)
   subtotal      Decimal       @default(0) @db.Decimal(12, 2)
+  // Discounts (Dec 2026): per-line % on the lines plus a document-level %.
+  globalDiscountPercent Decimal @default(0) @db.Decimal(5, 2)
+  discountTotal         Decimal @default(0) @db.Decimal(12, 2)
   taxTotal      Decimal       @default(0) @db.Decimal(12, 2)
   total         Decimal       @default(0) @db.Decimal(12, 2)
   notes         String?
@@ -706,6 +709,7 @@ model SalesReceiptLineItem {
   description    String
   quantity       Decimal      @default(1) @db.Decimal(10, 2)
   unitPrice      Decimal      @default(0) @db.Decimal(12, 2)
+  discountPercent Decimal     @default(0) @db.Decimal(5, 2)
   taxRateId      String?
   taxRate        TaxRate?     @relation("SalesReceiptLineTax", fields: [taxRateId], references: [id])
   lineTotal      Decimal      @default(0) @db.Decimal(12, 2)

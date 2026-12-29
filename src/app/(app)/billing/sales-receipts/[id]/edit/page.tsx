@@ -33,12 +33,14 @@ export default async function EditSalesReceiptPage({ params }: { params: { id: s
         initial={{
           partyId: receipt.customerId,
           extraValues: { paymentMethod: receipt.paymentMethod, bankAccountId: receipt.bankAccountId ?? '' },
+          globalDiscountPercent: Number(receipt.globalDiscountPercent),
           lines: receipt.lineItems.map((li) => ({
             key: li.id,
             shopItemId: li.shopItemId,
             description: li.description,
             quantity: Number(li.quantity),
             unitPrice: Number(li.unitPrice),
+            discountPercent: Number(li.discountPercent),
             taxRateId: li.taxRateId,
           })),
         }}

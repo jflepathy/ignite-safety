@@ -50,10 +50,10 @@ export async function insertSalesReceiptLines(receiptId: string, rows: Row[]) {
     const chunk = rows.slice(i, i + CHUNK);
     const values = chunk.map(
       (r) =>
-        Prisma.sql`(${newId()}, ${receiptId}, ${r.shopItemId || null}, ${r.description}, ${num(r.quantity)}, ${num(r.unitPrice)}, ${r.taxRateId || null}, ${num(r.lineTotal)})`
+        Prisma.sql`(${newId()}, ${receiptId}, ${r.shopItemId || null}, ${r.description}, ${num(r.quantity)}, ${num(r.unitPrice)}, ${num(r.discountPercent)}, ${r.taxRateId || null}, ${num(r.lineTotal)})`
     );
     await prisma.$executeRaw(
-      Prisma.sql`INSERT INTO "sales_receipt_line_items" ("id", "salesReceiptId", "shopItemId", "description", "quantity", "unitPrice", "taxRateId", "lineTotal") VALUES ${Prisma.join(values)}`
+      Prisma.sql`INSERT INTO "sales_receipt_line_items" ("id", "salesReceiptId", "shopItemId", "description", "quantity", "unitPrice", "discountPercent", "taxRateId", "lineTotal") VALUES ${Prisma.join(values)}`
     );
   }
 }

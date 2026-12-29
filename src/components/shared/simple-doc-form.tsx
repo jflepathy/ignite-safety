@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import CustomerCombobox from '@/components/shared/customer-combobox';
 import ItemCombobox from '@/components/shared/item-combobox';
 import { duplicateLine, useLineDrag } from '@/lib/use-line-drag';
+import { computeDocumentTotals } from '@/lib/money';
 
 export type PartyOption = { id: string; name: string };
 export type ShopItemOption = { id: string; sku: string; name: string; unitPrice: string };
@@ -16,11 +17,12 @@ type Line = {
   description: string;
   quantity: number;
   unitPrice: number;
+  discountPercent?: number;
   taxRateId: string | null;
 };
 
 function emptyLine(): Line {
-  return { key: Math.random().toString(36).slice(2), shopItemId: null, description: '', quantity: 1, unitPrice: 0, taxRateId: null };
+  return { key: Math.random().toString(36).slice(2), shopItemId: null, description: '', quantity: 1, unitPrice: 0, discountPercent: 0, taxRateId: null };
 }
 
 /**
@@ -45,6 +47,7 @@ export default function SimpleDocForm({
   documentLabel = 'Document',
   enablePartyCombobox = false,
   printAfterSaveDefault = false,
+  enableDiscount = false,
   mode = 'create',
   recordId,
   initial,
@@ -75,17 +78,21 @@ export default function SimpleDocForm({
   /** Pre-checks "Print after saving" (Session 10). Only has an effect when
    * printableDetailPath is set, since that's what makes printing possible. */
   printAfterSaveDefault?: boolean;
+  /** Shows a per-line Disc % column and a document Discount (%) field, and
+   * sends discountPercent / globalDiscountPercent (Sales Receipt, Dec 2026). */
+  enableDiscount?: boolean;
   /** 'edit' loads from `initial` and PATCHes `apiUrl/recordId` instead of
    * POSTing a new record (Session 10 — Sales Receipt edit). */
   mode?: 'create' | 'edit';
   recordId?: string;
-  initial?: { partyId?: string; lines?: Line[]; extraValues?: Record<string, any> };
+  initial?: { partyId?: string; lines?: Line[]; extraValues?: Record<string, any>; globalDiscountPercent?: number };
 }) {
   const router = useRouter();
   const [partyId, setPartyId] = useState(initial?.partyId ?? '');
   const [partyOptions, setPartyOptions] = useState(parties);
   const [lines, setLines] = useState<Line[]>(initial?.lines?.length ? initial.lines : [emptyLine()]);
   const [extraValues, setExtraValues] = useState<Record<string, any>>(initial?.extraValues ?? {});
+  const [globalDiscountPercent, setGlobalDiscountPercent] = useState<number>(initial?.globalDiscountPercent ?? 0);
   const [printAfterSave, setPrintAfterSave] = useState(printAfterSaveDefault);
   const [submitting, setSubmitting] = useState<'save' | 'print' | null>(null);
   const [error, setError] = useState('');
@@ -125,18 +132,14 @@ export default function SimpleDocForm({
 
   const totals = useMemo(() => {
     const showTax = taxRates.length > 0;
-    let subtotal = 0;
-    let tax = 0;
-    const computed = lines.map((l) => {
-      const gross = l.quantity * l.unitPrice;
-      const rate = showTax && l.taxRateId ? parseFloat(taxRates.find((t) => t.id === l.taxRateId)?.ratePercent ?? '0') / 100 : 0;
-      const lineTax = gross * rate;
-      subtotal += gross;
-      tax += lineTax;
-      return { ...l, lineTotal: gross + lineTax };
-    });
-    return { computed, subtotal, tax, total: subtotal + tax };
-  }, [lines, taxRates]);
+    const rateOf = (l: Line) => (showTax && l.taxRateId ? parseFloat(taxRates.find((t) => t.id === l.taxRateId)?.ratePercent ?? '0') : 0);
+    const t = computeDocumentTotals(
+      lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unitPrice, discountPercent: enableDiscount ? l.discountPercent ?? 0 : 0, taxRatePercent: rateOf(l) })),
+      enableDiscount ? globalDiscountPercent : 0
+    );
+    const computed = lines.map((l, i) => ({ ...l, lineTotal: t.lines[i].lineTotal }));
+    return { computed, subtotal: t.subtotal, discount: t.discountTotal, tax: t.taxTotal, total: t.total };
+  }, [lines, taxRates, enableDiscount, globalDiscountPercent]);
 
   // Same rule as InvoiceForm/EstimateForm: a line the user never touched (no
   // item picked, nothing typed) shouldn't block Save — most commonly the
@@ -167,10 +170,12 @@ export default function SimpleDocForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...extra,
+          ...(enableDiscount ? { globalDiscountPercent } : {}),
           lineItems: filledLines.map((l) => ({
             description: l.description,
             quantity: l.quantity,
             unitPrice: l.unitPrice,
+            ...(enableDiscount ? { discountPercent: l.discountPercent ?? 0 } : {}),
             shopItemId: l.shopItemId,
             taxRateId: l.taxRateId,
             taxRatePercent: l.taxRateId ? parseFloat(taxRates.find((t) => t.id === l.taxRateId)?.ratePercent ?? '0') : 0,
@@ -248,6 +253,7 @@ export default function SimpleDocForm({
               <th className="py-2">Description</th>
               <th className="w-20 py-2 text-right">Qty</th>
               <th className="w-28 py-2 text-right">Unit Price</th>
+              {enableDiscount && <th className="w-20 py-2 text-right">Disc %</th>}
               {taxRates.length > 0 && <th className="w-32 py-2">Tax</th>}
               <th className="w-28 py-2 text-right">Total</th>
               <th className="w-20 py-2" />
@@ -297,6 +303,20 @@ export default function SimpleDocForm({
                     onChange={(e) => updateLine(line.key, { unitPrice: parseFloat(e.target.value) || 0 })}
                   />
                 </td>
+                {enableDiscount && (
+                  <td className="py-2 pr-2">
+                    <input
+                      type="number"
+                      onWheel={(e) => e.currentTarget.blur()}
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      className="input no-spin text-right"
+                      value={line.discountPercent ?? 0}
+                      onChange={(e) => updateLine(line.key, { discountPercent: Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)) })}
+                    />
+                  </td>
+                )}
                 {taxRates.length > 0 && (
                   <td className="py-2 pr-2">
                     <select className="input" value={line.taxRateId ?? ''} onChange={(e) => updateLine(line.key, { taxRateId: e.target.value || null })}>
@@ -366,9 +386,25 @@ export default function SimpleDocForm({
               <span>Subtotal</span>
               <span>{totals.subtotal.toFixed(2)} {currency}</span>
             </div>
+            {enableDiscount && (
+              <div className="flex items-center justify-between gap-2 text-slate-600">
+                <label htmlFor="global-discount">Discount (%) on whole receipt</label>
+                <input
+                  id="global-discount"
+                  type="number"
+                  onWheel={(e) => e.currentTarget.blur()}
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  className="input no-spin w-20 py-1 text-right"
+                  value={globalDiscountPercent}
+                  onChange={(e) => setGlobalDiscountPercent(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                />
+              </div>
+            )}
             <div className="flex justify-between text-slate-600">
               <span>Discount</span>
-              <span>-{(0).toFixed(2)} {currency}</span>
+              <span>-{totals.discount.toFixed(2)} {currency}</span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Tax</span>

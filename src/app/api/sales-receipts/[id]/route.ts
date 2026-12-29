@@ -24,6 +24,7 @@ const LineItemSchema = z.object({
   description: z.string().min(1),
   quantity: z.number().nonnegative(), // 0 = description-only line (Session 22, round 19)
   unitPrice: z.number().nonnegative(),
+  discountPercent: z.number().min(0).max(100).default(0),
   taxRateId: z.string().optional().nullable(),
   taxRatePercent: z.number().min(0).max(100).default(0),
 });
@@ -33,6 +34,7 @@ const UpdateSchema = z.object({
   paymentMethod: z.enum(['CASH', 'CARD', 'BANK_TRANSFER', 'CHEQUE', 'OTHER']).optional(),
   bankAccountId: z.string().optional().nullable(),
   notes: z.string().optional(),
+  globalDiscountPercent: z.number().min(0).max(100).optional(),
   lineItems: z.array(LineItemSchema).min(1).optional(),
 });
 
@@ -68,10 +70,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       data.lineItems.map((li) => ({
         quantity: li.quantity,
         unitPrice: li.unitPrice,
-        discountPercent: 0,
+        discountPercent: li.discountPercent,
         taxRatePercent: li.taxRatePercent,
       })),
-      0
+      data.globalDiscountPercent ?? Number(existing.globalDiscountPercent)
     );
     // Sequential writes, not createMany()/a transaction -- the Neon HTTP
     // driver adapter can't run either (see src/app/api/invoices/route.ts).
@@ -79,6 +81,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     await insertSalesReceiptLines(params.id, data.lineItems.map((li, idx) => ({ ...li, lineTotal: totals.lines[idx].lineTotal })));
     totalsPatch = {
       subtotal: totals.subtotal,
+      globalDiscountPercent: data.globalDiscountPercent ?? Number(existing.globalDiscountPercent),
+      discountTotal: totals.discountTotal,
       taxTotal: totals.taxTotal,
       total: totals.total,
     };
