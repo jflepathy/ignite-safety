@@ -84,6 +84,11 @@ export type InvoiceDocumentData = {
  * longer a "screen version" and "print version" to keep in sync — what
  * you see on screen is byte-for-byte what prints and what downloads.
  */
+/** A line with no quantity and no price is a section heading on the document. */
+export function isHeadingLine(li: { quantity: string; unitPrice: string }) {
+  return Number(li.quantity) === 0 && Number(li.unitPrice) === 0;
+}
+
 export default function InvoiceDocument({
   settings,
   documentLabel = 'INVOICE',
@@ -140,6 +145,7 @@ export default function InvoiceDocument({
    * it (e.g. on the Estimate, per request). */
   showTaxNote?: boolean;
 }) {
+  const showSku = lineItems.some((li) => !!li.sku);
   const hasDiscount = Number(globalDiscountPercent) > 0 || lineItems.some((li) => Number(li.discountPercent) > 0);
   const hasPaid = amountPaid !== undefined && Number(amountPaid) > 0;
 
@@ -214,7 +220,7 @@ export default function InvoiceDocument({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b-2 border-slate-800 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <th className="py-2 pr-2">Activity</th>
+              {showSku && <th className="py-2 pr-2">Activity</th>}
               <th className="py-2 pr-2">Description</th>
               <th className="py-2 pr-2 text-right">Qty</th>
               <th className="py-2 pr-2 text-right">Rate</th>
@@ -222,9 +228,18 @@ export default function InvoiceDocument({
             </tr>
           </thead>
           <tbody>
-            {lineItems.map((li) => (
+            {lineItems.map((li) =>
+              isHeadingLine(li) ? (
+                // A line with no quantity and no price is a section heading:
+                // shown bold across the table, with nothing in the money columns.
+                <tr key={li.id} className="border-b border-slate-200">
+                  <td colSpan={showSku ? 5 : 4} className="pb-1.5 pr-0 pt-5 align-top font-semibold text-ink-900">
+                    {li.description}
+                  </td>
+                </tr>
+              ) : (
               <tr key={li.id}>
-                <td className="py-2.5 pl-0 pr-2 align-top font-mono text-xs text-slate-500">{li.sku ?? '—'}</td>
+                {showSku && <td className="py-2.5 pl-0 pr-2 align-top font-mono text-xs text-slate-500">{li.sku ?? ''}</td>}
                 <td className="py-2.5 pr-2 align-top">
                   {li.description}
                   {(Number(li.discountPercent) > 0 || li.taxName) && (
@@ -240,11 +255,12 @@ export default function InvoiceDocument({
                 <td className="py-2.5 pr-2 text-right align-top">{Number(li.quantity) === 0 ? '' : formatMoney(li.unitPrice, currency)}</td>
                 <td className="py-2.5 pr-0 text-right align-top font-medium">{Number(li.quantity) === 0 ? '' : formatMoney(li.lineTotal, currency)}</td>
               </tr>
-            ))}
+              )
+            )}
           </tbody>
           <tbody>
             <tr>
-              <td colSpan={5} className="border-t-2 border-slate-800 p-0" />
+              <td colSpan={showSku ? 5 : 4} className="border-t-2 border-slate-800 p-0" />
             </tr>
           </tbody>
         </table>

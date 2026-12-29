@@ -317,11 +317,14 @@ export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF>
   y = Math.max(billToBottom, metaY) + 20;
 
   // --- Line items table ---
+  // The Activity (SKU) column is only shown when at least one line has a SKU.
+  const showSku = lineItems.some((li) => !!li.sku);
+  const skuW = showSku ? 60 : 0;
   const col = {
-    sku: { x: contentX0, w: 60 },
-    desc: { x: contentX0 + 60, w: contentWidth - 60 - 46 - 85 - 90 },
+    sku: { x: contentX0, w: skuW },
+    desc: { x: contentX0 + skuW, w: contentWidth - skuW - 46 - 85 - 90 },
   };
-  const colQtyRight = contentX0 + 60 + col.desc.w + 46;
+  const colQtyRight = contentX0 + skuW + col.desc.w + 46;
   const colRateRight = colQtyRight + 85;
   const colAmountRight = colRateRight + 90;
 
@@ -329,7 +332,7 @@ export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF>
     pdf.setFont('courier', 'bold');
     pdf.setFontSize(FS.xs);
     setColor(COLOR.slate500);
-    pdf.text('ACTIVITY', col.sku.x, y + FS.xs);
+    if (showSku) pdf.text('ACTIVITY', col.sku.x, y + FS.xs);
     pdf.text('DESCRIPTION', col.desc.x, y + FS.xs);
     pdf.text('QTY', colQtyRight, y + FS.xs, { align: 'right' });
     pdf.text('RATE', colRateRight, y + FS.xs, { align: 'right' });
@@ -346,6 +349,31 @@ export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF>
   pdf.setFontSize(FS.sm);
   const descLineHeight = FS.sm + 3;
   for (const li of lineItems) {
+    // Section heading (no qty, no price): bold, full width, ruled underneath.
+    if (Number(li.quantity) === 0 && Number(li.unitPrice) === 0) {
+      pdf.setFont('courier', 'bold');
+      pdf.setFontSize(FS.sm);
+      const hLines = pdf.splitTextToSize(li.description || '', contentWidth);
+      const hHeight = 10 + hLines.length * descLineHeight + 6;
+      if (y + hHeight + descLineHeight * 2 > contentBottom) {
+        pdf.addPage();
+        y = MARGIN_TOP + PAD;
+        drawTableHeader();
+        pdf.setFont('courier', 'bold');
+        pdf.setFontSize(FS.sm);
+      }
+      y += 10;
+      setColor(COLOR.ink);
+      for (const hl of hLines) {
+        pdf.text(hl, contentX0, y + FS.sm);
+        y += descLineHeight;
+      }
+      y += 3;
+      line(contentX0, y, contentX1, y, COLOR.slate400, 0.5);
+      y += 6;
+      pdf.setFont('courier', 'normal');
+      continue;
+    }
     const descLines = pdf.splitTextToSize(li.description || '', col.desc.w - 6);
     const rowHeight = Math.max(1, descLines.length) * descLineHeight + 8;
 
@@ -361,7 +389,7 @@ export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF>
     pdf.setFont('courier', 'normal');
     pdf.setFontSize(FS.xs);
     setColor(COLOR.slate500);
-    pdf.text(li.sku ?? '—', col.sku.x, rowTop + FS.xs);
+    if (showSku && li.sku) pdf.text(li.sku, col.sku.x, rowTop + FS.xs);
 
     pdf.setFont('courier', 'normal');
     pdf.setFontSize(FS.sm);
