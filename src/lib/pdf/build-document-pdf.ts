@@ -132,7 +132,33 @@ function imageSize(b: Uint8Array): { type: 'png' | 'jpeg'; width: number; height
   return null;
 }
 
-export async function buildDocumentPdf(doc: InvoiceDocumentData): Promise<jsPDF> {
+// jsPDF's built-in fonts only cover the Windows-1252 character set. Anything
+// outside it (CO₂, m², other symbols) used to break the spacing of the whole
+// line, so such characters are swapped for their plain form (₂ → 2) or dropped.
+const CP1252_EXTRA = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ'.split(''));
+export function pdfSafe(s: string): string {
+  let out = '';
+  for (const ch of s) {
+    const c = ch.codePointAt(0)!;
+    if (c < 256 || CP1252_EXTRA.has(ch)) { out += ch; continue; }
+    const plain = ch.normalize('NFKD').replace(/[^\x00-\xff]/g, '');
+    out += plain || (ch === '≈' ? '~' : ch === '−' ? '-' : '');
+  }
+  return out;
+}
+function pdfSafeDeep<T>(v: T): T {
+  if (typeof v === 'string') return pdfSafe(v) as unknown as T;
+  if (Array.isArray(v)) return v.map(pdfSafeDeep) as unknown as T;
+  if (v && typeof v === 'object' && !(v instanceof Uint8Array) && !(v instanceof Date)) {
+    const o: any = {};
+    for (const [k, x] of Object.entries(v as any)) o[k] = k === 'logoUrl' ? x : pdfSafeDeep(x);
+    return o;
+  }
+  return v;
+}
+
+export async function buildDocumentPdf(rawDoc: InvoiceDocumentData): Promise<jsPDF> {
+  const doc = pdfSafeDeep(rawDoc);
   const {
     settings,
     documentLabel = 'INVOICE',
