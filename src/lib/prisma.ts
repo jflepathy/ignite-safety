@@ -19,6 +19,7 @@
 //    unambiguously either way.
 import { PrismaClient, Prisma } from '@prisma/client/wasm';
 import { PrismaNeonHTTP } from '@prisma/adapter-neon';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 
 export { Prisma };
 
@@ -51,8 +52,37 @@ function createPrismaClient() {
   });
 }
 
-export const prisma = global.__prisma ?? createPrismaClient();
-
-if (process.env.NODE_ENV !== 'production') {
-  global.__prisma = prisma;
+// One client per request on Workers (Dec 2026). A client shared across
+// requests could be left holding a promise from a request that had ended
+// ("This promise was created by a request that has since ended"), and then
+// every page that used the database failed with a 500 until the Worker
+// restarted. Each request now gets its own client, keyed on that request's
+// Cloudflare context; outside a request (build, scripts) a single shared
+// client is used as before.
+const perRequest = new WeakMap<object, PrismaClient>();
+function currentClient(): PrismaClient {
+  let ctx: object | undefined;
+  try {
+    ctx = getCloudflareContext().ctx as unknown as object;
+  } catch {
+    ctx = undefined;
+  }
+  if (ctx) {
+    let c = perRequest.get(ctx);
+    if (!c) {
+      c = createPrismaClient();
+      perRequest.set(ctx, c);
+    }
+    return c;
+  }
+  if (!global.__prisma) global.__prisma = createPrismaClient();
+  return global.__prisma;
 }
+
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const client = currentClient();
+    const value = (client as any)[prop];
+    return typeof value === 'function' ? value.bind(client) : value;
+  },
+}) as PrismaClient;
